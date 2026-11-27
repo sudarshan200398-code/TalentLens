@@ -1,0 +1,21 @@
+{
+  "jd_id": "JD-007",
+  "title": "Java Spring Boot Microservices Developer",
+  "location": "Bangalore",
+  "remote_ok": false,
+  "min_experience_years": 4,
+  "max_experience_years": 10,
+  "required_skills": [
+    "Java",
+    "Spring Boot",
+    "Microservices",
+    "Kafka"
+  ],
+  "preferred_skills": [
+    "Kubernetes",
+    "AWS"
+  ],
+  "certifications": [],
+  "min_education_level": 2,
+  "description": "Develop Java Spring Boot microservices with Kafka messaging, deployed on Kubernetes in AWS."
+}

@@ -1,0 +1,242 @@
+[
+  {
+    "candidate_id": "CAND-70B3A2A8AE",
+    "name": "Arjun Mehta",
+    "email": "arjun.mehta@example.com",
+    "jd": "JD-001",
+    "fit": 3,
+    "file": "01_arjun_mehta.pdf"
+  },
+  {
+    "candidate_id": "CAND-3F8F1CA734",
+    "name": "Priya Raghavan",
+    "email": "priya.r@example.org",
+    "jd": "JD-001",
+    "fit": 3,
+    "file": "02_priya_raghavan.pdf"
+  },
+  {
+    "candidate_id": "CAND-0F76A2A006",
+    "name": "Rohan Kulkarni",
+    "email": "rohan.kulkarni@example.com",
+    "jd": "JD-001",
+    "fit": 2,
+    "file": "03_rohan_kulkarni.docx"
+  },
+  {
+    "candidate_id": "CAND-F42FC807EB",
+    "name": "Sneha Iyer",
+    "email": "sneha.iyer@example.net",
+    "jd": "JD-001",
+    "fit": 1,
+    "file": "04_sneha_iyer.pdf"
+  },
+  {
+    "candidate_id": "CAND-7BCD65D9DA",
+    "name": "Vikram Reddy",
+    "email": "vikram.reddy@example.com",
+    "jd": "JD-002",
+    "fit": 3,
+    "file": "05_vikram_reddy.pdf"
+  },
+  {
+    "candidate_id": "CAND-B7BC9A5E08",
+    "name": "Ananya Das",
+    "email": "ananya.das@example.org",
+    "jd": "JD-002",
+    "fit": 3,
+    "file": "06_ananya_das.docx"
+  },
+  {
+    "candidate_id": "CAND-B92B2586AC",
+    "name": "Mohammed Faisal",
+    "email": "m.faisal@example.com",
+    "jd": "JD-002",
+    "fit": 2,
+    "file": "07_mohammed_faisal.pdf"
+  },
+  {
+    "candidate_id": "CAND-7F49F5F291",
+    "name": "Kavya Nair",
+    "email": "kavya.nair@example.net",
+    "jd": "JD-002",
+    "fit": 1,
+    "file": "08_kavya_nair.pdf"
+  },
+  {
+    "candidate_id": "CAND-9632766E82",
+    "name": "Ishita Sharma",
+    "email": "ishita.sharma@example.com",
+    "jd": "JD-003",
+    "fit": 3,
+    "file": "09_ishita_sharma.docx"
+  },
+  {
+    "candidate_id": "CAND-30EC9BEBDD",
+    "name": "Rahul Verma",
+    "email": "rahul.verma@example.org",
+    "jd": "JD-003",
+    "fit": 3,
+    "file": "10_rahul_verma.pdf"
+  },
+  {
+    "candidate_id": "CAND-4C45524129",
+    "name": "Meera Pillai",
+    "email": "meera.pillai@example.com",
+    "jd": "JD-003",
+    "fit": 2,
+    "file": "11_meera_pillai.pdf"
+  },
+  {
+    "candidate_id": "CAND-DEFC6D11B8",
+    "name": "Aditya Joshi",
+    "email": "aditya.joshi@example.net",
+    "jd": "JD-003",
+    "fit": 1,
+    "file": "12_aditya_joshi.docx"
+  },
+  {
+    "candidate_id": "CAND-6FBF1BFE19",
+    "name": "Neha Gupta",
+    "email": "neha.gupta@example.com",
+    "jd": "JD-004",
+    "fit": 3,
+    "file": "13_neha_gupta.pdf"
+  },
+  {
+    "candidate_id": "CAND-91AF5EF874",
+    "name": "Karthik Subramanian",
+    "email": "karthik.s@example.org",
+    "jd": "JD-004",
+    "fit": 3,
+    "file": "14_karthik_subramanian.pdf"
+  },
+  {
+    "candidate_id": "CAND-5C4DF4F151",
+    "name": "Fatima Sheikh",
+    "email": "fatima.sheikh@example.com",
+    "jd": "JD-004",
+    "fit": 2,
+    "file": "15_fatima_sheikh.docx"
+  },
+  {
+    "candidate_id": "CAND-CD24A4CAD6",
+    "name": "Liam O'Connor",
+    "email": "liam.oconnor@example.ie",
+    "jd": "JD-004",
+    "fit": 1,
+    "file": "16_liam_oconnor.pdf"
+  },
+  {
+    "candidate_id": "CAND-2537B1E6FE",
+    "name": "Divya Krishnan",
+    "email": "divya.krishnan@example.com",
+    "jd": "JD-005",
+    "fit": 3,
+    "file": "17_divya_krishnan.pdf"
+  },
+  {
+    "candidate_id": "CAND-9ED2430477",
+    "name": "Suresh Babu",
+    "email": "suresh.babu@example.org",
+    "jd": "JD-005",
+    "fit": 3,
+    "file": "18_suresh_babu.docx"
+  },
+  {
+    "candidate_id": "CAND-03FBE2686F",
+    "name": "Pooja Agarwal",
+    "email": "pooja.agarwal@example.com",
+    "jd": "JD-005",
+    "fit": 2,
+    "file": "19_pooja_agarwal.pdf"
+  },
+  {
+    "candidate_id": "CAND-E46B406918",
+    "name": "Ravi Teja",
+    "email": "ravi.teja@example.net",
+    "jd": "JD-005",
+    "fit": 1,
+    "file": "20_ravi_teja.pdf"
+  },
+  {
+    "candidate_id": "CAND-09299E4301",
+    "name": "Sanya Kapoor",
+    "email": "sanya.kapoor@example.com",
+    "jd": "JD-006",
+    "fit": 3,
+    "file": "21_sanya_kapoor.docx"
+  },
+  {
+    "candidate_id": "CAND-A7444FCE45",
+    "name": "Amit Patel",
+    "email": "amit.patel@example.org",
+    "jd": "JD-006",
+    "fit": 2,
+    "file": "22_amit_patel.pdf"
+  },
+  {
+    "candidate_id": "CAND-4DABCEB85A",
+    "name": "Nisha Menon",
+    "email": "nisha.menon@example.com",
+    "jd": "JD-006",
+    "fit": 2,
+    "file": "23_nisha_menon.pdf"
+  },
+  {
+    "candidate_id": "CAND-F34169A41C",
+    "name": "George Mathew",
+    "email": "george.mathew@example.net",
+    "jd": "JD-006",
+    "fit": 1,
+    "file": "24_george_mathew.docx"
+  },
+  {
+    "candidate_id": "CAND-F60FDE7C19",
+    "name": "Sandeep Rao",
+    "email": "sandeep.rao@example.com",
+    "jd": "JD-007",
+    "fit": 3,
+    "file": "25_sandeep_rao.pdf"
+  },
+  {
+    "candidate_id": "CAND-489DC210DC",
+    "name": "Lakshmi Narayanan",
+    "email": "lakshmi.n@example.org",
+    "jd": "JD-007",
+    "fit": 3,
+    "file": "26_lakshmi_narayanan.pdf"
+  },
+  {
+    "candidate_id": "CAND-1D284C3D80",
+    "name": "Deepak Singh",
+    "email": "deepak.singh@example.com",
+    "jd": "JD-007",
+    "fit": 2,
+    "file": "27_deepak_singh.docx"
+  },
+  {
+    "candidate_id": "CAND-446E65CBDE",
+    "name": "Sara Thomas",
+    "email": "sara.thomas@example.com",
+    "jd": null,
+    "fit": 0,
+    "file": "28_sara_thomas.pdf"
+  },
+  {
+    "candidate_id": "CAND-F77ECE8160",
+    "name": "Zoe Fernandes",
+    "email": "zoe.fernandes@example.com",
+    "jd": null,
+    "fit": 0,
+    "file": "29_zoe_fernandes.pdf"
+  },
+  {
+    "candidate_id": "CAND-0DF4287FAF",
+    "name": "José Álvarez",
+    "email": "jose.alvarez@example.es",
+    "jd": null,
+    "fit": 0,
+    "file": "30_jos_lvarez.docx"
+  }
+]

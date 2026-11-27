@@ -1,0 +1,23 @@
+{
+  "jd_id": "JD-005",
+  "title": "QA Automation Engineer",
+  "location": "Chennai",
+  "remote_ok": false,
+  "min_experience_years": 3,
+  "max_experience_years": 9,
+  "required_skills": [
+    "Selenium",
+    "Test Automation",
+    "Java"
+  ],
+  "preferred_skills": [
+    "Playwright",
+    "CI/CD",
+    "JIRA"
+  ],
+  "certifications": [
+    "ISTQB"
+  ],
+  "min_education_level": 2,
+  "description": "Design and maintain Selenium and Playwright test automation frameworks in Java, integrated with CI/CD pipelines."
+}

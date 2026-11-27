@@ -1,0 +1,23 @@
+{
+  "jd_id": "JD-006",
+  "title": "Power BI Data Analyst",
+  "location": "Mumbai",
+  "remote_ok": false,
+  "min_experience_years": 2,
+  "max_experience_years": 8,
+  "required_skills": [
+    "Power BI",
+    "SQL",
+    "Excel",
+    "Data Analysis"
+  ],
+  "preferred_skills": [
+    "Tableau",
+    "Python"
+  ],
+  "certifications": [
+    "PL-300 Power BI Data Analyst"
+  ],
+  "min_education_level": 2,
+  "description": "Build Power BI dashboards and perform data analysis with SQL and Excel for business stakeholders."
+}

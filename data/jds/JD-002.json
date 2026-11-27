@@ -1,0 +1,24 @@
+{
+  "jd_id": "JD-002",
+  "title": "Azure Cloud DevOps Engineer",
+  "location": "Hyderabad",
+  "remote_ok": false,
+  "min_experience_years": 4,
+  "max_experience_years": 10,
+  "required_skills": [
+    "Azure",
+    "Kubernetes",
+    "Terraform",
+    "CI/CD"
+  ],
+  "preferred_skills": [
+    "Azure DevOps",
+    "Docker",
+    "Linux"
+  ],
+  "certifications": [
+    "AZ-104 Azure Administrator"
+  ],
+  "min_education_level": 2,
+  "description": "Own Azure infrastructure as code with Terraform, run AKS Kubernetes clusters and build CI/CD pipelines in Azure DevOps."
+}

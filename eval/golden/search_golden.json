@@ -1,0 +1,109 @@
+[
+  {
+    "query": "Python developers in Bangalore with 5+ years",
+    "relevant": [
+      "CAND-70B3A2A8AE",
+      "CAND-3F8F1CA734"
+    ]
+  },
+  {
+    "query": "Kubernetes engineers",
+    "relevant": [
+      "CAND-70B3A2A8AE",
+      "CAND-3F8F1CA734",
+      "CAND-7BCD65D9DA",
+      "CAND-B7BC9A5E08",
+      "CAND-B92B2586AC",
+      "CAND-F60FDE7C19"
+    ]
+  },
+  {
+    "query": "data scientists with PyTorch and NLP",
+    "relevant": [
+      "CAND-9632766E82"
+    ]
+  },
+  {
+    "query": "ISTQB certified Selenium testers",
+    "relevant": [
+      "CAND-2537B1E6FE",
+      "CAND-9ED2430477"
+    ]
+  },
+  {
+    "query": "Power BI analysts in Mumbai",
+    "relevant": [
+      "CAND-09299E4301"
+    ]
+  },
+  {
+    "query": "react typescript developers",
+    "relevant": [
+      "CAND-6FBF1BFE19",
+      "CAND-91AF5EF874"
+    ]
+  },
+  {
+    "query": "Java Spring Boot developers with at least 5 years",
+    "relevant": [
+      "CAND-F60FDE7C19",
+      "CAND-489DC210DC"
+    ]
+  },
+  {
+    "query": "candidates with Terraform and Azure in Hyderabad",
+    "relevant": [
+      "CAND-7BCD65D9DA",
+      "CAND-B7BC9A5E08"
+    ]
+  },
+  {
+    "query": "junior candidates with SQL",
+    "relevant": [
+      "CAND-F42FC807EB",
+      "CAND-4C45524129",
+      "CAND-A7444FCE45",
+      "CAND-4DABCEB85A"
+    ]
+  },
+  {
+    "query": "AWS Kafka engineers",
+    "relevant": [
+      "CAND-70B3A2A8AE",
+      "CAND-B92B2586AC",
+      "CAND-F60FDE7C19",
+      "CAND-489DC210DC"
+    ]
+  },
+  {
+    "query": "mobile developers with Kotlin or Swift",
+    "relevant": [
+      "CAND-0DF4287FAF"
+    ]
+  },
+  {
+    "query": "security analysts with SIEM experience",
+    "relevant": [
+      "CAND-F77ECE8160"
+    ]
+  },
+  {
+    "query": "candidates with a master's degree and Python",
+    "relevant": [
+      "CAND-3F8F1CA734",
+      "CAND-9632766E82",
+      "CAND-30EC9BEBDD",
+      "CAND-09299E4301"
+    ]
+  },
+  {
+    "query": "Docker experts in Chennai",
+    "relevant": []
+  },
+  {
+    "query": "recruiters with talent acquisition experience",
+    "relevant": [
+      "CAND-446E65CBDE"
+    ]
+  }
+]

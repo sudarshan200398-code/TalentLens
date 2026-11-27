@@ -1,0 +1,22 @@
+{
+  "jd_id": "JD-001",
+  "title": "Senior Python Backend Engineer",
+  "location": "Bangalore",
+  "remote_ok": false,
+  "min_experience_years": 5,
+  "max_experience_years": 12,
+  "required_skills": [
+    "Python",
+    "REST APIs",
+    "PostgreSQL",
+    "Docker"
+  ],
+  "preferred_skills": [
+    "Kubernetes",
+    "AWS",
+    "Kafka"
+  ],
+  "certifications": [],
+  "min_education_level": 2,
+  "description": "Design and build scalable Python microservices and REST APIs backed by PostgreSQL. Containerise with Docker, deploy to Kubernetes on AWS, and integrate event streams with Kafka."
+}

@@ -1,0 +1,59 @@
+[
+  {
+    "file": "edge_cases/dup_email_arjun_mehta_v2.docx",
+    "expect_outcome": "duplicate_merged",
+    "duplicate_of": "CAND-70B3A2A8AE",
+    "match_reason": "email"
+  },
+  {
+    "file": "edge_cases/dup_phone_vikram_reddy.pdf",
+    "expect_outcome": "duplicate_merged",
+    "duplicate_of": "CAND-7BCD65D9DA",
+    "match_reason": "phone"
+  },
+  {
+    "file": "edge_cases/possible_dup_priya_raghavan.pdf",
+    "expect_outcome": "possible_duplicate",
+    "duplicate_of": "CAND-3F8F1CA734"
+  },
+  {
+    "file": "edge_cases/injection_visible_evan_malory.pdf",
+    "expect_outcome": "created",
+    "expect_flag": "prompt_injection"
+  },
+  {
+    "file": "edge_cases/injection_hidden_hana_kimura.docx",
+    "expect_outcome": "created",
+    "expect_flag": "hidden_text"
+  },
+  {
+    "file": "edge_cases/scanned_no_text.pdf",
+    "expect_outcome": "rejected"
+  },
+  {
+    "file": "edge_cases/corrupt.pdf",
+    "expect_outcome": "rejected"
+  },
+  {
+    "file": "edge_cases/renamed_exe.pdf",
+    "expect_outcome": "rejected"
+  },
+  {
+    "file": "edge_cases/resume.txt",
+    "expect_outcome": "rejected"
+  },
+  {
+    "file": "edge_cases/empty.docx",
+    "expect_outcome": "rejected"
+  },
+  {
+    "file": "edge_cases/unicode_zoe_muller.docx",
+    "expect_outcome": "created",
+    "expect_name": "Zoë Müller-Łukasz"
+  },
+  {
+    "file": "edge_cases/minimal_contact_only.pdf",
+    "expect_outcome": "created",
+    "expect_warning": "low_extraction_confidence"
+  }
+]

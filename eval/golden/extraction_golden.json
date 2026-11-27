@@ -1,0 +1,679 @@
+[
+  {
+    "file": "resumes/01_arjun_mehta.pdf",
+    "candidate_id": "CAND-70B3A2A8AE",
+    "layout": "A",
+    "expected": {
+      "full_name": "Arjun Mehta",
+      "email": "arjun.mehta@example.com",
+      "phone_digits": "919845011001",
+      "location": "Bangalore",
+      "current_title": "Senior Backend Engineer",
+      "total_experience_years": 7,
+      "skills": [
+        "Python",
+        "REST APIs",
+        "PostgreSQL",
+        "Docker",
+        "Kubernetes",
+        "AWS",
+        "Kafka"
+      ],
+      "certifications": [
+        "AWS Solutions Architect"
+      ],
+      "highest_education_level": 2
+    }
+  },
+  {
+    "file": "resumes/02_priya_raghavan.pdf",
+    "candidate_id": "CAND-3F8F1CA734",
+    "layout": "B",
+    "expected": {
+      "full_name": "Priya Raghavan",
+      "email": "priya.r@example.org",
+      "phone_digits": "9845011002",
+      "location": "Bangalore",
+      "current_title": "Python Developer",
+      "total_experience_years": 6,
+      "skills": [
+        "Python",
+        "REST APIs",
+        "PostgreSQL",
+        "Docker",
+        "Kubernetes"
+      ],
+      "certifications": [],
+      "highest_education_level": 3
+    }
+  },
+  {
+    "file": "resumes/03_rohan_kulkarni.docx",
+    "candidate_id": "CAND-0F76A2A006",
+    "layout": "A",
+    "expected": {
+      "full_name": "Rohan Kulkarni",
+      "email": "rohan.kulkarni@example.com",
+      "phone_digits": "919845011003",
+      "location": "Pune",
+      "current_title": "Backend Developer",
+      "total_experience_years": 5,
+      "skills": [
+        "Python",
+        "REST APIs",
+        "PostgreSQL",
+        "Docker"
+      ],
+      "certifications": [],
+      "highest_education_level": 2
+    }
+  },
+  {
+    "file": "resumes/04_sneha_iyer.pdf",
+    "candidate_id": "CAND-F42FC807EB",
+    "layout": "B",
+    "expected": {
+      "full_name": "Sneha Iyer",
+      "email": "sneha.iyer@example.net",
+      "phone_digits": "919845011004",
+      "location": "Bangalore",
+      "current_title": "Junior Python Developer",
+      "total_experience_years": 2,
+      "skills": [
+        "Python",
+        "REST APIs",
+        "SQL"
+      ],
+      "certifications": [],
+      "highest_education_level": 2
+    }
+  },
+  {
+    "file": "resumes/05_vikram_reddy.pdf",
+    "candidate_id": "CAND-7BCD65D9DA",
+    "layout": "A",
+    "expected": {
+      "full_name": "Vikram Reddy",
+      "email": "vikram.reddy@example.com",
+      "phone_digits": "919949022001",
+      "location": "Hyderabad",
+      "current_title": "Cloud DevOps Engineer",
+      "total_experience_years": 6,
+      "skills": [
+        "Azure",
+        "Kubernetes",
+        "Terraform",
+        "CI/CD",
+        "Azure DevOps",
+        "Docker",
+        "Linux"
+      ],
+      "certifications": [
+        "AZ-104 Azure Administrator",
+        "CKA"
+      ],
+      "highest_education_level": 2
+    }
+  },
+  {
+    "file": "resumes/06_ananya_das.docx",
+    "candidate_id": "CAND-B7BC9A5E08",
+    "layout": "B",
+    "expected": {
+      "full_name": "Ananya Das",
+      "email": "ananya.das@example.org",
+      "phone_digits": "0409949022002",
+      "location": "Hyderabad",
+      "current_title": "Site Reliability Engineer",
+      "total_experience_years": 5,
+      "skills": [
+        "Azure",
+        "Kubernetes",
+        "Terraform",
+        "CI/CD",
+        "Docker"
+      ],
+      "certifications": [
+        "AZ-900 Azure Fundamentals"
+      ],
+      "highest_education_level": 2
+    }
+  },
+  {
+    "file": "resumes/07_mohammed_faisal.pdf",
+    "candidate_id": "CAND-B92B2586AC",
+    "layout": "A",
+    "expected": {
+      "full_name": "Mohammed Faisal",
+      "email": "m.faisal@example.com",
+      "phone_digits": "919949022003",
+      "location": "Chennai",
+      "current_title": "DevOps Engineer",
+      "total_experience_years": 4,
+      "skills": [
+        "AWS",
+        "Kubernetes",
+        "Terraform",
+        "CI/CD",
+        "Jenkins",
+        "Linux"
+      ],
+      "certifications": [],
+      "highest_education_level": 2
+    }
+  },
+  {
+    "file": "resumes/08_kavya_nair.pdf",
+    "candidate_id": "CAND-7F49F5F291",
+    "layout": "B",
+    "expected": {
+      "full_name": "Kavya Nair",
+      "email": "kavya.nair@example.net",
+      "phone_digits": "919949022004",
+      "location": "Kochi",
+      "current_title": "Systems Administrator",
+      "total_experience_years": 3,
+      "skills": [
+        "Linux",
+        "Azure",
+        "Docker"
+      ],
+      "certifications": [
+        "AZ-900 Azure Fundamentals"
+      ],
+      "highest_education_level": 1
+    }
+  },
+  {
+    "file": "resumes/09_ishita_sharma.docx",
+    "candidate_id": "CAND-9632766E82",
+    "layout": "A",
+    "expected": {
+      "full_name": "Ishita Sharma",
+      "email": "ishita.sharma@example.com",
+      "phone_digits": "919730033001",
+      "location": "Pune",
+      "current_title": "Data Scientist",
+      "total_experience_years": 5,
+      "skills": [
+        "Python",
+        "Machine Learning",
+        "Pandas",
+        "SQL",
+        "Deep Learning",
+        "NLP",
+        "PyTorch",
+        "scikit-learn"
+      ],
+      "certifications": [],
+      "highest_education_level": 3
+    }
+  },
+  {
+    "file": "resumes/10_rahul_verma.pdf",
+    "candidate_id": "CAND-30EC9BEBDD",
+    "layout": "B",
+    "expected": {
+      "full_name": "Rahul Verma",
+      "email": "rahul.verma@example.org",
+      "phone_digits": "919730033002",
+      "location": "Pune",
+      "current_title": "Machine Learning Engineer",
+      "total_experience_years": 4,
+      "skills": [
+        "Python",
+        "Machine Learning",
+        "Pandas",
+        "SQL",
+        "TensorFlow",
+        "Deep Learning"
+      ],
+      "certifications": [
+        "AI-102 Azure AI Engineer"
+      ],
+      "highest_education_level": 3
+    }
+  },
+  {
+    "file": "resumes/11_meera_pillai.pdf",
+    "candidate_id": "CAND-4C45524129",
+    "layout": "A",
+    "expected": {
+      "full_name": "Meera Pillai",
+      "email": "meera.pillai@example.com",
+      "phone_digits": "919730033003",
+      "location": "Bangalore",
+      "current_title": "Data Analyst",
+      "total_experience_years": 3,
+      "skills": [
+        "Python",
+        "Pandas",
+        "SQL",
+        "Statistics",
+        "Machine Learning"
+      ],
+      "certifications": [
+        "Google Data Analytics"
+      ],
+      "highest_education_level": 2
+    }
+  },
+  {
+    "file": "resumes/12_aditya_joshi.docx",
+    "candidate_id": "CAND-DEFC6D11B8",
+    "layout": "B",
+    "expected": {
+      "full_name": "Aditya Joshi",
+      "email": "aditya.joshi@example.net",
+      "phone_digits": "919730033004",
+      "location": "Pune",
+      "current_title": "Graduate Analyst",
+      "total_experience_years": 1,
+      "skills": [
+        "Python",
+        "Excel"
+      ],
+      "certifications": [],
+      "highest_education_level": 2
+    }
+  },
+  {
+    "file": "resumes/13_neha_gupta.pdf",
+    "candidate_id": "CAND-6FBF1BFE19",
+    "layout": "A",
+    "expected": {
+      "full_name": "Neha Gupta",
+      "email": "neha.gupta@example.com",
+      "phone_digits": "919611044001",
+      "location": "Remote",
+      "current_title": "Full Stack Developer",
+      "total_experience_years": 5,
+      "skills": [
+        "JavaScript",
+        "React",
+        "Node.js",
+        "TypeScript",
+        "MongoDB",
+        "Docker"
+      ],
+      "certifications": [],
+      "highest_education_level": 2
+    }
+  },
+  {
+    "file": "resumes/14_karthik_subramanian.pdf",
+    "candidate_id": "CAND-91AF5EF874",
+    "layout": "B",
+    "expected": {
+      "full_name": "Karthik Subramanian",
+      "email": "karthik.s@example.org",
+      "phone_digits": "919611044002",
+      "location": "Chennai",
+      "current_title": "Frontend Engineer",
+      "total_experience_years": 4,
+      "skills": [
+        "JavaScript",
+        "React",
+        "TypeScript",
+        "Node.js"
+      ],
+      "certifications": [],
+      "highest_education_level": 2
+    }
+  },
+  {
+    "file": "resumes/15_fatima_sheikh.docx",
+    "candidate_id": "CAND-5C4DF4F151",
+    "layout": "A",
+    "expected": {
+      "full_name": "Fatima Sheikh",
+      "email": "fatima.sheikh@example.com",
+      "phone_digits": "919611044003",
+      "location": "Mumbai",
+      "current_title": "Web Developer",
+      "total_experience_years": 3,
+      "skills": [
+        "JavaScript",
+        "Angular",
+        "Node.js",
+        "MongoDB"
+      ],
+      "certifications": [],
+      "highest_education_level": 2
+    }
+  },
+  {
+    "file": "resumes/16_liam_oconnor.pdf",
+    "candidate_id": "CAND-CD24A4CAD6",
+    "layout": "B",
+    "expected": {
+      "full_name": "Liam O'Connor",
+      "email": "liam.oconnor@example.ie",
+      "phone_digits": "353875550104",
+      "location": "Dublin",
+      "current_title": "UI Developer",
+      "total_experience_years": 2,
+      "skills": [
+        "JavaScript",
+        "Figma",
+        "UI/UX Design"
+      ],
+      "certifications": [],
+      "highest_education_level": 2
+    }
+  },
+  {
+    "file": "resumes/17_divya_krishnan.pdf",
+    "candidate_id": "CAND-2537B1E6FE",
+    "layout": "A",
+    "expected": {
+      "full_name": "Divya Krishnan",
+      "email": "divya.krishnan@example.com",
+      "phone_digits": "919444055001",
+      "location": "Chennai",
+      "current_title": "QA Automation Lead",
+      "total_experience_years": 7,
+      "skills": [
+        "Selenium",
+        "Test Automation",
+        "Java",
+        "Playwright",
+        "CI/CD",
+        "JIRA"
+      ],
+      "certifications": [
+        "ISTQB"
+      ],
+      "highest_education_level": 2
+    }
+  },
+  {
+    "file": "resumes/18_suresh_babu.docx",
+    "candidate_id": "CAND-9ED2430477",
+    "layout": "B",
+    "expected": {
+      "full_name": "Suresh Babu",
+      "email": "suresh.babu@example.org",
+      "phone_digits": "919444055002",
+      "location": "Chennai",
+      "current_title": "SDET",
+      "total_experience_years": 4,
+      "skills": [
+        "Selenium",
+        "Test Automation",
+        "Java",
+        "JIRA"
+      ],
+      "certifications": [
+        "ISTQB"
+      ],
+      "highest_education_level": 2
+    }
+  },
+  {
+    "file": "resumes/19_pooja_agarwal.pdf",
+    "candidate_id": "CAND-03FBE2686F",
+    "layout": "A",
+    "expected": {
+      "full_name": "Pooja Agarwal",
+      "email": "pooja.agarwal@example.com",
+      "phone_digits": "919444055003",
+      "location": "Noida",
+      "current_title": "Test Engineer",
+      "total_experience_years": 3,
+      "skills": [
+        "Selenium",
+        "Python",
+        "Manual Testing",
+        "JIRA"
+      ],
+      "certifications": [],
+      "highest_education_level": 2
+    }
+  },
+  {
+    "file": "resumes/20_ravi_teja.pdf",
+    "candidate_id": "CAND-E46B406918",
+    "layout": "B",
+    "expected": {
+      "full_name": "Ravi Teja",
+      "email": "ravi.teja@example.net",
+      "phone_digits": "919444055004",
+      "location": "Hyderabad",
+      "current_title": "Manual Tester",
+      "total_experience_years": 2,
+      "skills": [
+        "Manual Testing",
+        "JIRA"
+      ],
+      "certifications": [],
+      "highest_education_level": 2
+    }
+  },
+  {
+    "file": "resumes/21_sanya_kapoor.docx",
+    "candidate_id": "CAND-09299E4301",
+    "layout": "A",
+    "expected": {
+      "full_name": "Sanya Kapoor",
+      "email": "sanya.kapoor@example.com",
+      "phone_digits": "919820066001",
+      "location": "Mumbai",
+      "current_title": "BI Analyst",
+      "total_experience_years": 4,
+      "skills": [
+        "Power BI",
+        "SQL",
+        "Excel",
+        "Data Analysis",
+        "Tableau",
+        "Python"
+      ],
+      "certifications": [
+        "PL-300 Power BI Data Analyst"
+      ],
+      "highest_education_level": 3
+    }
+  },
+  {
+    "file": "resumes/22_amit_patel.pdf",
+    "candidate_id": "CAND-A7444FCE45",
+    "layout": "B",
+    "expected": {
+      "full_name": "Amit Patel",
+      "email": "amit.patel@example.org",
+      "phone_digits": "919820066002",
+      "location": "Ahmedabad",
+      "current_title": "Reporting Analyst",
+      "total_experience_years": 3,
+      "skills": [
+        "Power BI",
+        "SQL",
+        "Excel",
+        "Data Analysis"
+      ],
+      "certifications": [],
+      "highest_education_level": 2
+    }
+  },
+  {
+    "file": "resumes/23_nisha_menon.pdf",
+    "candidate_id": "CAND-4DABCEB85A",
+    "layout": "A",
+    "expected": {
+      "full_name": "Nisha Menon",
+      "email": "nisha.menon@example.com",
+      "phone_digits": "919820066003",
+      "location": "Mumbai",
+      "current_title": "Data Analyst",
+      "total_experience_years": 2,
+      "skills": [
+        "Excel",
+        "Tableau",
+        "Data Analysis",
+        "SQL"
+      ],
+      "certifications": [
+        "Google Data Analytics"
+      ],
+      "highest_education_level": 2
+    }
+  },
+  {
+    "file": "resumes/24_george_mathew.docx",
+    "candidate_id": "CAND-F34169A41C",
+    "layout": "B",
+    "expected": {
+      "full_name": "George Mathew",
+      "email": "george.mathew@example.net",
+      "phone_digits": "919820066004",
+      "location": "Kochi",
+      "current_title": "Accounts Executive",
+      "total_experience_years": 5,
+      "skills": [
+        "Excel",
+        "SAP"
+      ],
+      "certifications": [],
+      "highest_education_level": 2
+    }
+  },
+  {
+    "file": "resumes/25_sandeep_rao.pdf",
+    "candidate_id": "CAND-F60FDE7C19",
+    "layout": "A",
+    "expected": {
+      "full_name": "Sandeep Rao",
+      "email": "sandeep.rao@example.com",
+      "phone_digits": "919986077001",
+      "location": "Bangalore",
+      "current_title": "Senior Java Developer",
+      "total_experience_years": 8,
+      "skills": [
+        "Java",
+        "Spring Boot",
+        "Microservices",
+        "Kafka",
+        "Kubernetes",
+        "AWS"
+      ],
+      "certifications": [
+        "Oracle Java SE"
+      ],
+      "highest_education_level": 2
+    }
+  },
+  {
+    "file": "resumes/26_lakshmi_narayanan.pdf",
+    "candidate_id": "CAND-489DC210DC",
+    "layout": "B",
+    "expected": {
+      "full_name": "Lakshmi Narayanan",
+      "email": "lakshmi.n@example.org",
+      "phone_digits": "919986077002",
+      "location": "Bangalore",
+      "current_title": "Java Backend Engineer",
+      "total_experience_years": 5,
+      "skills": [
+        "Java",
+        "Spring Boot",
+        "Microservices",
+        "REST APIs",
+        "Kafka"
+      ],
+      "certifications": [],
+      "highest_education_level": 3
+    }
+  },
+  {
+    "file": "resumes/27_deepak_singh.docx",
+    "candidate_id": "CAND-1D284C3D80",
+    "layout": "A",
+    "expected": {
+      "full_name": "Deepak Singh",
+      "email": "deepak.singh@example.com",
+      "phone_digits": "919986077003",
+      "location": "Gurgaon",
+      "current_title": "Software Engineer",
+      "total_experience_years": 4,
+      "skills": [
+        "Java",
+        "Spring Boot",
+        "SQL",
+        "REST APIs"
+      ],
+      "certifications": [],
+      "highest_education_level": 2
+    }
+  },
+  {
+    "file": "resumes/28_sara_thomas.pdf",
+    "candidate_id": "CAND-446E65CBDE",
+    "layout": "B",
+    "expected": {
+      "full_name": "Sara Thomas",
+      "email": "sara.thomas@example.com",
+      "phone_digits": "919000088001",
+      "location": "Bangalore",
+      "current_title": "Talent Acquisition Specialist",
+      "total_experience_years": 6,
+      "skills": [
+        "Recruitment",
+        "HR Operations",
+        "Stakeholder Management",
+        "Excel"
+      ],
+      "certifications": [
+        "SHRM-CP"
+      ],
+      "highest_education_level": 3
+    }
+  },
+  {
+    "file": "resumes/29_zoe_fernandes.pdf",
+    "candidate_id": "CAND-F77ECE8160",
+    "layout": "A",
+    "expected": {
+      "full_name": "Zoe Fernandes",
+      "email": "zoe.fernandes@example.com",
+      "phone_digits": "919000088002",
+      "location": "Delhi",
+      "current_title": "Security Analyst",
+      "total_experience_years": 5,
+      "skills": [
+        "Network Security",
+        "SIEM",
+        "Penetration Testing",
+        "Linux",
+        "Python"
+      ],
+      "certifications": [
+        "CEH",
+        "CISSP"
+      ],
+      "highest_education_level": 2
+    }
+  },
+  {
+    "file": "resumes/30_jos_lvarez.docx",
+    "candidate_id": "CAND-0DF4287FAF",
+    "layout": "B",
+    "expected": {
+      "full_name": "José Álvarez",
+      "email": "jose.alvarez@example.es",
+      "phone_digits": "34612555019",
+      "location": "London",
+      "current_title": "Mobile Developer",
+      "total_experience_years": 6,
+      "skills": [
+        "Kotlin",
+        "Android",
+        "Swift",
+        "iOS",
+        "Flutter"
+      ],
+      "certifications": [],
+      "highest_education_level": 3
+    }
+  }
+]

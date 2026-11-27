@@ -1,0 +1,21 @@
+{
+  "jd_id": "JD-004",
+  "title": "Full Stack Developer (React / Node.js)",
+  "location": "Bangalore",
+  "remote_ok": true,
+  "min_experience_years": 3,
+  "max_experience_years": 8,
+  "required_skills": [
+    "JavaScript",
+    "React",
+    "Node.js",
+    "TypeScript"
+  ],
+  "preferred_skills": [
+    "MongoDB",
+    "Docker"
+  ],
+  "certifications": [],
+  "min_education_level": 0,
+  "description": "Build web applications with React and TypeScript on the front end and Node.js services on the back end. Remote friendly."
+}

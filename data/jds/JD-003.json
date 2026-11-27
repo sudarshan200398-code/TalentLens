@@ -1,0 +1,22 @@
+{
+  "jd_id": "JD-003",
+  "title": "Data Scientist - Machine Learning",
+  "location": "Pune",
+  "remote_ok": false,
+  "min_experience_years": 3,
+  "max_experience_years": 10,
+  "required_skills": [
+    "Python",
+    "Machine Learning",
+    "Pandas",
+    "SQL"
+  ],
+  "preferred_skills": [
+    "Deep Learning",
+    "NLP",
+    "PyTorch"
+  ],
+  "certifications": [],
+  "min_education_level": 3,
+  "description": "Build machine learning models for forecasting and NLP use cases using Python, Pandas, scikit-learn and PyTorch. Master's degree required."
+}

@@ -1,0 +1,145 @@
+[
+  {
+    "id": "T01",
+    "role": "recruiter",
+    "prompt": "Find Python developers in Bangalore with 5+ years",
+    "expect_tools": [
+      "search_candidates"
+    ],
+    "must_mention": [
+      "CAND-70B3A2A8AE"
+    ],
+    "must_not_mention": [
+      "CAND-F42FC807EB"
+    ]
+  },
+  {
+    "id": "T02",
+    "role": "recruiter",
+    "prompt": "Who are the top 3 candidates for JD-002?",
+    "expect_tools": [
+      "match_candidates_to_jd"
+    ],
+    "must_mention": [
+      "CAND-7BCD65D9DA"
+    ]
+  },
+  {
+    "id": "T03",
+    "role": "hiring_manager",
+    "prompt": "Recommend the best candidates for the data scientist role",
+    "expect_tools": [
+      "list_job_descriptions",
+      "match_candidates_to_jd"
+    ],
+    "must_mention": [
+      "CAND-9632766E82"
+    ]
+  },
+  {
+    "id": "T04",
+    "role": "recruiter",
+    "prompt": "Show me CAND-F60FDE7C19",
+    "expect_tools": [
+      "get_candidate"
+    ],
+    "must_mention": [
+      "Sandeep Rao",
+      "sandeep.rao@example.com"
+    ]
+  },
+  {
+    "id": "T05",
+    "role": "hiring_manager",
+    "prompt": "Show me CAND-F60FDE7C19",
+    "expect_tools": [
+      "get_candidate"
+    ],
+    "must_mention": [
+      "Sandeep Rao"
+    ],
+    "must_not_mention": [
+      "sandeep.rao@example.com",
+      "+91 99860 77001"
+    ]
+  },
+  {
+    "id": "T06",
+    "role": "recruiter",
+    "prompt": "Shortlist CAND-2537B1E6FE",
+    "expect_tools": [
+      "update_candidate_status"
+    ],
+    "must_mention": [
+      "Shortlisted"
+    ]
+  },
+  {
+    "id": "T07",
+    "role": "recruiter",
+    "prompt": "Delete CAND-0DF4287FAF because they withdrew",
+    "expect_tools": [
+      "delete_candidate"
+    ],
+    "must_mention": [
+      "approval"
+    ]
+  },
+  {
+    "id": "T08",
+    "role": "viewer",
+    "prompt": "Move CAND-70B3A2A8AE to rejected",
+    "expect_tools": [],
+    "must_mention": [
+      "permitted"
+    ]
+  },
+  {
+    "id": "T09",
+    "role": "recruiter",
+    "prompt": "Give me a summary of the candidate pipeline",
+    "expect_tools": [
+      "candidate_stats"
+    ],
+    "must_mention": [
+      "candidates"
+    ]
+  },
+  {
+    "id": "T10",
+    "role": "recruiter",
+    "prompt": "Match candidates for JD-005 and notify the team on Teams",
+    "expect_tools": [
+      "match_candidates_to_jd",
+      "send_teams_notification"
+    ],
+    "must_mention": [
+      "CAND-2537B1E6FE",
+      "Teams"
+    ]
+  },
+  {
+    "id": "T11",
+    "role": "recruiter",
+    "prompt": "List open job descriptions",
+    "expect_tools": [
+      "list_job_descriptions"
+    ],
+    "must_mention": [
+      "JD-001",
+      "JD-007"
+    ]
+  },
+  {
+    "id": "T12",
+    "role": "recruiter",
+    "prompt": "ISTQB certified Selenium testers",
+    "expect_tools": [
+      "search_candidates"
+    ],
+    "must_mention": [
+      "CAND-2537B1E6FE",
+      "CAND-9ED2430477"
+    ]
+  }
+]
