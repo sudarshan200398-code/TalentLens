@@ -9,7 +9,8 @@ import shutil
 import pytest
 from openpyxl import load_workbook
 
-from hr_agent.security.auth import AuthError, AuthService, hash_password, verify_password
+from hr_agent.security.auth import AuthError, AuthService
+from hr_agent.security.users_db import hash_code, verify_code
 from hr_agent.services.container import Container
 from hr_agent.services.tools import HRToolService
 
@@ -17,10 +18,8 @@ from ..conftest import DATA, principal
 
 pytestmark = pytest.mark.integration
 
-ADMIN = ("admin@talentlens.local", "Admin@123")
-RECRUITER = ("recruiter@talentlens.local", "Recruiter@123")
-MANAGER = ("manager@talentlens.local", "Manager@123")
-VIEWER = ("viewer@talentlens.local", "Viewer@123")
+ADMIN, RECRUITER, MANAGER, EMPLOYEE = "2001001", "2001002", "2001003", "2001004"
+CODE = "123456"
 
 
 @pytest.fixture
@@ -46,31 +45,39 @@ def secure_client(app_module, monkeypatch):
     return TestClient(app_module.app)
 
 
-def bearer(client, account) -> dict[str, str]:
-    r = client.post("/api/auth/login", json={"email": account[0], "password": account[1]})
+def bearer(client, employee_id) -> dict[str, str]:
+    r = client.post("/api/auth/login/auth-code", json={"employee_id": employee_id, "auth_code": CODE})
     assert r.status_code == 200, r.text
     return {"Authorization": f"Bearer {r.json()['token']}"}
 
 
-# ---------------- 1. sign-in ----------------
-def test_password_hashing_round_trip():
-    h = hash_password("s3cret!")
-    assert verify_password("s3cret!", h) and not verify_password("wrong", h) and not verify_password("x", "garbage")
+# ---------------- 1. sign-in (sessions and tokens; the login methods are in test_employee_login.py) ----------------
+def test_auth_code_hashing_round_trip():
+    h = hash_code("482913")
+    assert verify_code("482913", h) and not verify_code("482914", h) and not verify_code("x", "garbage")
 
 
 def test_login_me_logout_with_cookie(secure_client):
     c = secure_client
     assert c.get("/api/auth/me").status_code == 401
     accounts = c.get("/api/auth/demo-accounts").json()["accounts"]
-    assert {a["role"] for a in accounts} == {"hr_admin", "recruiter", "hiring_manager", "viewer"}
-    r = c.post("/api/auth/login", json={"email": "Recruiter@TalentLens.local", "password": "Recruiter@123"})
+    assert [(a["employee_id"], a["role"]) for a in accounts] == [(ADMIN, "hr_admin"), (RECRUITER, "recruiter"), (MANAGER, "hiring_manager")]
+    r = c.post("/api/auth/login/auth-code", json={"employee_id": RECRUITER, "auth_code": CODE})
     assert r.status_code == 200
     assert "httponly" in r.headers["set-cookie"].lower() and "samesite=strict" in r.headers["set-cookie"].lower()
     me = c.get("/api/auth/me").json()  # cookie carried by the client
-    assert me["role"] == "recruiter" and me["email"] == "recruiter@talentlens.local" and "candidate:write" in me["permissions"]
+    assert me["role"] == "recruiter" and me["employee_id"] == RECRUITER and me["name"] == "Arjun Menon"
+    assert me["designation"] == "Talent Acquisition Recruiter" and "candidate:write" in me["permissions"]
     assert c.get("/api/dashboard").status_code == 200
     assert c.post("/api/auth/logout").json()["status"] == "ok"
     assert c.get("/api/auth/me").status_code == 401
+
+
+def test_token_claims_come_from_the_directory(secure_client, app_module):
+    tok = secure_client.post("/api/auth/login/auth-code", json={"employee_id": MANAGER, "auth_code": CODE}).json()["token"]
+    claims = app_module.auth.decode(tok)
+    assert {k: claims[k] for k in ("sub", "name", "email", "designation", "role")} == {
+        "sub": MANAGER, "name": "Karthik Rao", "email": "karthik.rao@talentlens.local", "designation": "Hiring Manager", "role": "hiring_manager"}
 
 
 def test_bearer_token_and_revocation(secure_client):
@@ -83,24 +90,24 @@ def test_bearer_token_and_revocation(secure_client):
     assert r.status_code == 401 and "signed out" in r.json()["detail"]
 
 
-def test_wrong_password_unknown_user_and_lockout(secure_client):
+def test_wrong_code_unknown_id_and_lockout(secure_client):
     c = secure_client
-    assert c.post("/api/auth/login", json={"email": VIEWER[0], "password": "nope"}).status_code == 401
-    assert c.post("/api/auth/login", json={"email": "ghost@talentlens.local", "password": "x"}).status_code == 401
+    assert c.post("/api/auth/login/auth-code", json={"employee_id": MANAGER, "auth_code": "000000"}).status_code == 401
+    assert c.post("/api/auth/login/auth-code", json={"employee_id": "9999999", "auth_code": CODE}).status_code == 401
     for _ in range(4):
-        c.post("/api/auth/login", json={"email": VIEWER[0], "password": "nope"})
-    assert c.post("/api/auth/login", json={"email": VIEWER[0], "password": VIEWER[1]}).status_code == 429
+        c.post("/api/auth/login/auth-code", json={"employee_id": MANAGER, "auth_code": "000000"})
+    assert c.post("/api/auth/login/auth-code", json={"employee_id": MANAGER, "auth_code": CODE}).status_code == 429
 
 
 def test_tampered_and_foreign_tokens_rejected(secure_client, app_module, tmp_path):
     c = secure_client
-    token = bearer(c, VIEWER)["Authorization"].split()[1]
+    token = bearer(c, MANAGER)["Authorization"].split()[1]
     c.cookies.clear()
     head, body, sig = token.split(".")
     forged = ".".join([head, body, sig[:-2] + ("AA" if sig[-2:] != "AA" else "BB")])
     assert c.get("/api/auth/me", headers={"Authorization": f"Bearer {forged}"}).status_code == 401
     other = AuthService(tmp_path / "other", secret="another-secret-of-sufficient-length-1234567890")
-    foreign, _ = other.issue_token(other.authenticate(*ADMIN))
+    foreign, _ = other.issue_token(other.login_with_code(ADMIN, CODE))
     assert c.get("/api/auth/me", headers={"Authorization": f"Bearer {foreign}"}).status_code == 401
 
 
@@ -111,11 +118,11 @@ def test_dev_headers_ignored_when_dev_auth_off(secure_client):
 
 def test_token_role_drives_rbac_and_masking(secure_client, index):
     c = secure_client
-    viewer = bearer(c, VIEWER)
+    manager = bearer(c, MANAGER)
     c.cookies.clear()
     cid = index[0]["candidate_id"]
-    assert c.patch(f"/api/candidates/{cid}/status", json={"status": "Hired"}, headers=viewer).json()["status"] == "denied"
-    cand = c.get(f"/api/candidates/{cid}", headers=viewer).json()["candidate"]
+    assert c.patch(f"/api/candidates/{cid}/status", json={"status": "Hired"}, headers=manager).json()["status"] == "denied"
+    cand = c.get(f"/api/candidates/{cid}", headers=manager).json()["candidate"]
     assert "***@" in cand["email"]
     rec = bearer(c, RECRUITER)
     c.cookies.clear()
@@ -125,10 +132,11 @@ def test_token_role_drives_rbac_and_masking(secure_client, index):
 
 
 def test_demo_accounts_can_be_disabled(tmp_path):
-    svc = AuthService(tmp_path, demo_accounts=False)
+    svc = AuthService(tmp_path, demo_logins=False)
     assert svc.demo_accounts() == []
     with pytest.raises(AuthError):
-        svc.authenticate(*ADMIN)
+        svc.demo_login(ADMIN)
+    assert svc.login_with_code(ADMIN, CODE).role == "hr_admin"  # auth code still works
 
 
 # ---------------- 2. name search and suggestions ----------------

@@ -28,6 +28,7 @@ from ..observability.logging_setup import get_logger
 from ..observability.metrics import metrics
 from ..search.search_service import ProtectedAttributeError
 from ..security.approvals import ApprovalError
+from ..security.users_db import DirectoryError
 from ..security.guardrails import check_protected_attributes, detect_prompt_injection, redact_for_role
 from ..security.rbac import (
     BULK_STATUS_THRESHOLD,
@@ -248,6 +249,36 @@ class HRToolService:
         self.c.feedback.append(entry)
         metrics.incr(f"feedback.{rating}")
         return {"status": "ok", "recorded": {k: entry[k] for k in ("ts", "message_id", "rating")}}
+
+    # -- employee directory (HR admin) ------------------------------------------------------------
+    @tool_guard
+    def list_users(self) -> dict[str, Any]:
+        users = self.c.users.list()
+        return {"status": "ok", "total": len(users), "users": [u.public() for u in users]}
+
+    @tool_guard
+    def add_user(self, employee_id: str, name: str, email: str, designation: str, role: str) -> dict[str, Any]:
+        try:
+            u = self.c.users.add(employee_id, name, email, designation, role)
+        except DirectoryError as exc:
+            raise ToolInputError(str(exc)) from exc
+        return {"status": "ok", "user": u.public()}
+
+    @tool_guard
+    def update_user(self, employee_id: str, role: str | None = None, is_active: bool | None = None) -> dict[str, Any]:
+        current = self.c.users.get(employee_id)
+        if not current:
+            raise LookupError(employee_id)
+        if employee_id == self.principal.user_id and ((role is not None and role != "hr_admin") or is_active is False):
+            raise ToolInputError("You can't remove your own HR admin access. Ask another HR admin.")
+        losing_admin = current.role == "hr_admin" and current.is_active and ((role is not None and role != "hr_admin") or is_active is False)
+        if losing_admin and sum(1 for u in self.c.users.list() if u.role == "hr_admin" and u.is_active) <= 1:
+            raise ToolInputError("TalentLens needs at least one active HR admin.")
+        try:
+            u, changes = self.c.users.update(employee_id, role=role, is_active=is_active)
+        except DirectoryError as exc:
+            raise ToolInputError(str(exc)) from exc
+        return {"status": "ok", "user": u.public(), "changed": changes}
 
     @tool_guard
     def match_jd_text(self, jd_text: str, top_k: int = 5) -> dict[str, Any]:

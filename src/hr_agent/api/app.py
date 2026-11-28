@@ -2,8 +2,11 @@
 
 Authentication:
 
-* The web app signs in with ``POST /api/auth/login``. The API answers with a signed JWT, both in
-  the body (for ``Authorization: Bearer``) and as an HttpOnly, SameSite=Strict cookie.
+* The web app signs in with an Employee ID from the SQLite directory (``data/runtime/users.db``):
+  ``POST /api/auth/login/auth-code`` (6-digit code), ``/api/auth/easy-auth/initiate`` + ``/verify``
+  (number matching) or ``/api/auth/demo-login``. Only HR admins, recruiters and hiring managers
+  get in; other employees get 403. The API answers with a signed JWT, both in the body (for
+  ``Authorization: Bearer``) and as an HttpOnly, SameSite=Strict cookie.
 * Every ``/api`` route except health, login and the demo-account list needs a valid token.
 * ``HR_DEV_AUTH=true`` also accepts ``X-User-Id`` / ``X-User-Role`` headers when no token is
   sent, for automated tests and scripts. It is off by default; never enable it on a public server.
@@ -34,7 +37,8 @@ from ..agents.hr_assistant import HRAssistant
 from ..config import get_settings
 from ..observability.logging_setup import configure_logging, new_correlation_id
 from ..observability.metrics import metrics
-from ..security.auth import COOKIE_NAME, AuthError, AuthService
+from ..security.auth import COOKIE_NAME, AuthError, AuthService, principal_for
+from ..security.users_db import ALLOWED_LOGIN_ROLES, Employee
 from ..security.rbac import ROLE_PERMISSIONS, Permission, Principal, Role
 from ..services.container import build_container
 from ..services.tools import HRToolService
@@ -42,7 +46,7 @@ from ..services.tools import HRToolService
 settings = get_settings()
 configure_logging(settings.log_level, settings.log_json)
 container = build_container(settings)
-auth = AuthService.from_env(settings.runtime_dir)
+auth = AuthService.from_env(settings.runtime_dir, directory=container.users)
 app = FastAPI(title="HR Recruitment Intelligence Agent", version="0.2.0")
 _assistants: dict[tuple[str, str], HRAssistant] = {}
 _chat_sessions: dict[tuple[str, str], str] = {}
@@ -74,7 +78,7 @@ def current_principal(request: Request, x_user_id: str | None = Header(None), x_
         try:
             return auth.principal_from_token(token)
         except AuthError as exc:
-            raise HTTPException(401, str(exc), headers={"WWW-Authenticate": "Bearer"}) from exc
+            raise HTTPException(exc.status, str(exc), headers={"WWW-Authenticate": "Bearer"}) from exc
     if dev_auth_enabled():
         try:
             role = Role(x_user_role or "recruiter")
@@ -119,9 +123,34 @@ class DeleteRequest(BaseModel):
     reason: str = Field(min_length=5, max_length=200)
 
 
-class LoginRequest(BaseModel):
-    email: str = Field(min_length=3, max_length=254)
-    password: str = Field(min_length=1, max_length=200)
+EMPLOYEE_ID = r"^[A-Za-z0-9]{3,20}$"
+
+
+class AuthCodeLogin(BaseModel):
+    employee_id: str = Field(pattern=EMPLOYEE_ID)
+    auth_code: str = Field(pattern=r"^\d{6}$")
+
+
+class EmployeeIdOnly(BaseModel):
+    employee_id: str = Field(pattern=EMPLOYEE_ID)
+
+
+class EasyAuthVerify(BaseModel):
+    challenge_id: str = Field(min_length=10, max_length=64, pattern=r"^[A-Za-z0-9_-]+$")
+    selected_number: int = Field(ge=10, le=99)
+
+
+class NewUser(BaseModel):
+    employee_id: str = Field(pattern=EMPLOYEE_ID)
+    name: str = Field(min_length=2, max_length=100)
+    email: str = Field(min_length=5, max_length=254)
+    designation: str = Field(min_length=2, max_length=100)
+    role: str = Field(pattern=r"^(hr_admin|recruiter|hiring_manager)$")
+
+
+class UserChange(BaseModel):
+    role: str | None = Field(None, pattern=r"^(hr_admin|recruiter|hiring_manager|employee)$")
+    is_active: bool | None = None
 
 
 class ProfileUpdate(BaseModel):
@@ -174,29 +203,100 @@ class JDText(BaseModel):
 
 
 def _user_view(p: Principal) -> dict[str, Any]:
-    return {"user_id": p.user_id, "name": p.display_name or p.user_id, "email": p.user_id if "@" in p.user_id else None,
+    e = container.users.get(p.user_id)
+    return {"user_id": p.user_id, "employee_id": e.employee_id if e else None, "name": (e.name if e else None) or p.display_name or p.user_id,
+            "email": e.email if e else (p.user_id if "@" in p.user_id else None), "designation": e.designation if e else None,
             "role": p.role.value, "permissions": sorted(x.value for x in ROLE_PERMISSIONS[p.role])}
+
+
+def _signed_in(e: Employee, method: str, request: Request, response: Response) -> dict[str, Any]:
+    token, ttl = auth.issue_token(e)
+    secure = request.url.scheme == "https" or request.headers.get("x-forwarded-proto", "").lower() == "https"
+    response.set_cookie(COOKIE_NAME, token, max_age=ttl, httponly=True, secure=secure, samesite="strict", path="/")
+    container.audit.record(e.employee_id, e.role, "auth.login", "ok", {"method": method})
+    return {"token": token, "token_type": "bearer", "expires_in": ttl, "user": _user_view(principal_for(e))}
+
+
+def _denied(employee_id: str, method: str, exc: AuthError) -> HTTPException:
+    """Every refused sign-in goes to the audit log; designation blocks are tagged for review."""
+    reason = "designation_not_authorized" if exc.status == 403 and exc.employee else str(exc)
+    details: dict[str, Any] = {"method": method, "reason": reason}
+    if exc.employee:
+        details["designation"] = exc.employee.designation
+    container.audit.record(employee_id[:20], "anonymous", "auth.login", "denied", details)
+    return HTTPException(exc.status, str(exc))
 
 
 @app.get("/api/auth/demo-accounts")
 def demo_accounts() -> dict[str, Any]:
-    """Public: the quick-login buttons on the sign-in page. Empty when HR_DEMO_ACCOUNTS=false."""
-    return {"accounts": auth.demo_accounts()}
+    """Public: the one-click demo buttons (HR admin, recruiter, hiring manager). Empty when HR_DEMO_ACCOUNTS=false."""
+    return {"accounts": auth.demo_accounts(), "allowed_roles": sorted(ALLOWED_LOGIN_ROLES)}
 
 
-@app.post("/api/auth/login")
-def login(body: LoginRequest, request: Request, response: Response) -> dict[str, Any]:
+@app.post("/api/auth/login/auth-code")
+def login_auth_code(body: AuthCodeLogin, request: Request, response: Response) -> dict[str, Any]:
     new_correlation_id()
     try:
-        user = auth.authenticate(body.email, body.password)
+        e = auth.login_with_code(body.employee_id, body.auth_code)
     except AuthError as exc:
-        container.audit.record(body.email.strip().lower()[:254], "anonymous", "auth.login", "denied", {"reason": str(exc)})
-        raise HTTPException(exc.status, str(exc)) from exc
-    token, ttl = auth.issue_token(user)
-    secure = request.url.scheme == "https" or request.headers.get("x-forwarded-proto", "").lower() == "https"
-    response.set_cookie(COOKIE_NAME, token, max_age=ttl, httponly=True, secure=secure, samesite="strict", path="/")
-    container.audit.record(user.email, user.role.value, "auth.login", "ok", {})
-    return {"token": token, "token_type": "bearer", "expires_in": ttl, "user": _user_view(user.principal())}
+        raise _denied(body.employee_id, "auth_code", exc) from exc
+    return _signed_in(e, "auth_code", request, response)
+
+
+@app.post("/api/auth/easy-auth/initiate")
+def easy_auth_initiate(body: EmployeeIdOnly) -> dict[str, Any]:
+    """Checks the directory and the allowed roles first; only then is a number-matching challenge issued."""
+    new_correlation_id()
+    try:
+        ch = auth.easy_auth_initiate(body.employee_id)
+    except AuthError as exc:
+        raise _denied(body.employee_id, "easy_auth", exc) from exc
+    container.audit.record(body.employee_id, "anonymous", "auth.easy_auth.challenge", "ok", {})
+    return ch
+
+
+@app.post("/api/auth/easy-auth/verify")
+def easy_auth_verify(body: EasyAuthVerify, request: Request, response: Response) -> dict[str, Any]:
+    new_correlation_id()
+    try:
+        e = auth.easy_auth_verify(body.challenge_id, body.selected_number)
+    except AuthError as exc:
+        raise _denied(exc.employee.employee_id if exc.employee else "unknown", "easy_auth", exc) from exc
+    return _signed_in(e, "easy_auth", request, response)
+
+
+@app.post("/api/auth/demo-login")
+def demo_login(body: EmployeeIdOnly, request: Request, response: Response) -> dict[str, Any]:
+    new_correlation_id()
+    try:
+        e = auth.demo_login(body.employee_id)
+    except AuthError as exc:
+        raise _denied(body.employee_id, "demo", exc) from exc
+    return _signed_in(e, "demo", request, response)
+
+
+@app.get("/api/users")
+def list_users(svc: HRToolService = Depends(tools)) -> dict[str, Any]:
+    r = svc.list_users()
+    if r.get("status") == "denied":
+        raise HTTPException(403, "Only HR admins can manage users.")
+    return r
+
+
+@app.post("/api/users")
+def add_user(body: NewUser, svc: HRToolService = Depends(tools)) -> dict[str, Any]:
+    r = svc.add_user(employee_id=body.employee_id, name=body.name, email=body.email, designation=body.designation, role=body.role)
+    if r.get("status") == "denied":
+        raise HTTPException(403, "Only HR admins can manage users.")
+    return r
+
+
+@app.patch("/api/users/{employee_id}/role")
+def update_user(employee_id: str, body: UserChange, svc: HRToolService = Depends(tools)) -> dict[str, Any]:
+    r = svc.update_user(employee_id=employee_id, role=body.role, is_active=body.is_active)
+    if r.get("status") == "denied":
+        raise HTTPException(403, "Only HR admins can manage users.")
+    return r
 
 
 @app.post("/api/auth/logout")

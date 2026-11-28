@@ -4,10 +4,13 @@ export const ROLE_LABELS: Record<Role, string> = {
   hr_admin: "HR admin", recruiter: "Recruiter", hiring_manager: "Hiring manager", viewer: "Viewer",
 };
 
-export interface User { user_id: string; name: string; email?: string | null; role: Role; permissions: string[] }
-export interface DemoAccount { email: string; password: string; role: Role; label: string; name: string }
+export interface User { user_id: string; employee_id?: string | null; name: string; email?: string | null; designation?: string | null; role: Role; permissions: string[] }
+export interface DemoAccount { employee_id: string; role: Role; label: string; name: string; designation: string }
+export interface EasyAuthChallenge { challenge_id: string; display_number: number; options: number[]; expires_in: number; name: string }
+export interface Employee { employee_id: string; name: string; email: string; designation: string; role: Role | "employee"; is_active: boolean; created_at: string }
+type SignedIn = { user: User; expires_in: number };
 
-// The session lives in an HttpOnly cookie set by /api/auth/login, so requests only need same-origin credentials.
+// The session lives in an HttpOnly cookie set by the sign-in endpoints, so requests only need same-origin credentials.
 // A 401 from any call means the session ended: the app listens for this event and shows the sign-in page.
 export const AUTH_EXPIRED = "talentlens:auth-expired";
 
@@ -50,11 +53,15 @@ export const api = {
   },
 };
 
+const post = <T,>(path: string, body: unknown) =>
+  fetch(path, { ...opts, method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) }).then((r) => handle<T>(r, false));
+
 export const authApi = {
   me: () => fetch("/api/auth/me", opts).then((r) => handle<User>(r, false)),
-  login: (email: string, password: string) =>
-    fetch("/api/auth/login", { ...opts, method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ email, password }) })
-      .then((r) => handle<{ user: User; expires_in: number }>(r, false)),
+  loginWithCode: (employee_id: string, auth_code: string) => post<SignedIn>("/api/auth/login/auth-code", { employee_id, auth_code }),
+  easyAuthInitiate: (employee_id: string) => post<EasyAuthChallenge>("/api/auth/easy-auth/initiate", { employee_id }),
+  easyAuthVerify: (challenge_id: string, selected_number: number) => post<SignedIn>("/api/auth/easy-auth/verify", { challenge_id, selected_number }),
+  demoLogin: (employee_id: string) => post<SignedIn>("/api/auth/demo-login", { employee_id }),
   logout: () => fetch("/api/auth/logout", { ...opts, method: "POST" }).then(() => undefined),
   demoAccounts: () => fetch("/api/auth/demo-accounts", opts).then((r) => handle<{ accounts: DemoAccount[] }>(r, false)),
 };

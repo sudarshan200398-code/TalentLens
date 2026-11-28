@@ -6,12 +6,13 @@ interface AuthState {
   role: Role;
   checking: boolean;
   expired: boolean;
-  signIn: (email: string, password: string) => Promise<void>;
+  /** Called by the sign-in page once any sign-in method has succeeded. */
+  signedIn: (user: User) => void;
   signOut: () => Promise<void>;
 }
 
 const AuthCtx = createContext<AuthState>({
-  user: null, role: "viewer", checking: true, expired: false, signIn: async () => {}, signOut: async () => {},
+  user: null, role: "viewer", checking: true, expired: false, signedIn: () => {}, signOut: async () => {},
 });
 
 export function AuthProvider({ children }: { children: ReactNode }) {
@@ -26,17 +27,13 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     return () => window.removeEventListener(AUTH_EXPIRED, onExpired);
   }, []);
 
-  const signIn = useCallback(async (email: string, password: string) => {
-    const r = await authApi.login(email, password);
-    setExpired(false);
-    setUser(r.user);
-  }, []);
+  const signedIn = useCallback((u: User) => { setExpired(false); setUser(u); }, []);
 
   const signOut = useCallback(async () => {
     try { await authApi.logout(); } finally { setExpired(false); setUser(null); }
   }, []);
 
-  return <AuthCtx.Provider value={{ user, role: user?.role ?? "viewer", checking, expired, signIn, signOut }}>{children}</AuthCtx.Provider>;
+  return <AuthCtx.Provider value={{ user, role: user?.role ?? "viewer", checking, expired, signedIn, signOut }}>{children}</AuthCtx.Provider>;
 }
 
 export const useAuth = () => useContext(AuthCtx);
@@ -49,3 +46,11 @@ export const can = {
   match: (r: Role) => r !== "viewer",
   approve: (r: Role) => r === "hr_admin",
 };
+
+/** Which roles may open each restricted page. Pages not listed are open to every signed-in role. */
+export const ROUTE_ROLES: Record<string, Role[]> = {
+  "/upload": ["hr_admin", "recruiter"],
+  "/approvals": ["hr_admin", "recruiter"],
+  "/users": ["hr_admin"],
+};
+export const canOpen = (path: string, r: Role) => !ROUTE_ROLES[path] || ROUTE_ROLES[path].includes(r);

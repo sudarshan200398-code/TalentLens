@@ -30,6 +30,7 @@ class Permission(str, Enum):
     AUDIT_READ = "audit:read"
     APPROVAL_DECIDE = "approval:decide"
     JD_MANAGE = "jd:manage"
+    USER_MANAGE = "user:manage"  # HR admin only (admin holds every permission)
 
 
 ROLE_PERMISSIONS: dict[Role, frozenset[Permission]] = {
@@ -75,6 +76,9 @@ APP_ACTION_PERMISSIONS: dict[str, Permission] = {
     "archive_job_description": Permission.JD_MANAGE,
     "run_match": Permission.MATCH_RUN,
     "record_chat_feedback": Permission.CANDIDATE_READ,  # every signed-in role can use the assistant
+    "list_users": Permission.USER_MANAGE,
+    "add_user": Permission.USER_MANAGE,
+    "update_user": Permission.USER_MANAGE,
 }
 
 # Critical tools: executed only after a human with approval:decide approves.

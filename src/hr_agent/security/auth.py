@@ -1,117 +1,81 @@
-"""Web sign-in: user accounts, password hashing and signed JWT session tokens.
+"""Web sign-in with an Employee ID: a 6-digit Auth Code, or Easy Auth number matching.
 
 Production should sign people in with Entra ID and map app roles with
-:func:`hr_agent.security.rbac.principal_from_claims`. This module gives the web app a real
-login for demos and small deployments:
+:func:`hr_agent.security.rbac.principal_from_claims`. This module models that enterprise flow for
+demos and small deployments:
 
-* four seeded demo accounts, one per role (switch off with ``HR_DEMO_ACCOUNTS=false``);
-* extra accounts from a JSON file (``HR_USERS_FILE``) with PBKDF2 password hashes;
-* HS256 JWTs signed with ``HR_JWT_SECRET`` (or a random secret kept in the runtime folder);
-* logout revokes the token id, and repeated failed logins lock an e-mail for a few minutes.
+* the SQLite employee directory (:mod:`hr_agent.security.users_db`) is the source of truth;
+* only HR Admin, Recruiter and Hiring Manager may sign in; other employees get 403;
+* Easy Auth issues a 2-digit number-matching challenge that expires after 2 minutes;
+* HS256 JWTs are signed with ``HR_JWT_SECRET`` (or a random secret kept in the runtime folder);
+* logout revokes the token id, repeated failures lock an Employee ID for a few minutes, and the
+  role is re-read from the directory on every request, so revoking access applies at once.
 """
 
 from __future__ import annotations
 
-import hashlib
-import hmac
-import json
 import os
+import random
 import secrets
 import threading
 import time
 import uuid
-from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
 import jwt
 
 from .rbac import Principal, Role
+from .users_db import ALLOWED_LOGIN_ROLES, AUTH_CODE_RE, DEMO_LOGIN_IDS, ROLE_TITLES, Employee, UserDirectory
 
 ALGORITHM = "HS256"
 ISSUER = "talentlens"
 COOKIE_NAME = "tl_session"
-PBKDF2_ROUNDS = 200_000
 MAX_FAILED_LOGINS = 5
 LOCKOUT_SECONDS = 300
+CHALLENGE_TTL_SECONDS = 120
+
+INVALID_ID = "Invalid Employee ID or inactive account"
+ACCESS_DENIED = ("Access Denied: Your designation is not authorized to access TalentLens. "
+                 "Only HR Admin, Recruiter, and Hiring Manager roles are permitted.")
 
 
 class AuthError(Exception):
     """Login or token problem. ``status`` is the HTTP status to return."""
 
-    def __init__(self, message: str, status: int = 401):
+    def __init__(self, message: str, status: int = 401, employee: Employee | None = None):
         super().__init__(message)
         self.status = status
-
-
-@dataclass(frozen=True)
-class UserAccount:
-    email: str
-    name: str
-    role: Role
-    password_hash: str
-    demo: bool = False
-
-    def principal(self) -> Principal:
-        return Principal(user_id=self.email, role=self.role, display_name=self.name)
-
-
-# Demo accounts are for local demos and testing only. The passwords are public on purpose.
-DEMO_ACCOUNTS: list[dict[str, str]] = [
-    {"email": "admin@talentlens.local", "name": "Asha Admin", "role": "hr_admin", "password": "Admin@123", "label": "HR Admin"},
-    {"email": "recruiter@talentlens.local", "name": "Rahul Recruiter", "role": "recruiter", "password": "Recruiter@123", "label": "Recruiter"},
-    {"email": "manager@talentlens.local", "name": "Meera Manager", "role": "hiring_manager", "password": "Manager@123", "label": "Hiring Manager"},
-    {"email": "viewer@talentlens.local", "name": "Vik Viewer", "role": "viewer", "password": "Viewer@123", "label": "Viewer"},
-]
-
-
-def hash_password(password: str, salt: bytes | None = None) -> str:
-    salt = salt or secrets.token_bytes(16)
-    digest = hashlib.pbkdf2_hmac("sha256", password.encode(), salt, PBKDF2_ROUNDS)
-    return f"pbkdf2_sha256${PBKDF2_ROUNDS}${salt.hex()}${digest.hex()}"
-
-
-def verify_password(password: str, stored: str) -> bool:
-    try:
-        algo, rounds, salt_hex, digest_hex = stored.split("$")
-        if algo != "pbkdf2_sha256":
-            return False
-        digest = hashlib.pbkdf2_hmac("sha256", password.encode(), bytes.fromhex(salt_hex), int(rounds))
-        return hmac.compare_digest(digest.hex(), digest_hex)
-    except (ValueError, TypeError):
-        return False
+        self.employee = employee
 
 
 def _env_true(name: str, default: str) -> bool:
     return os.getenv(name, default).strip().lower() in {"1", "true", "yes", "on"}
 
 
+def principal_for(e: Employee) -> Principal:
+    return Principal(user_id=e.employee_id, role=Role(e.role), display_name=e.name)
+
+
 class AuthService:
-    def __init__(self, runtime_dir: Path, secret: str | None = None, token_ttl_minutes: int = 480,
-                 demo_accounts: bool = True, users_file: Path | None = None):
+    def __init__(self, runtime_dir: Path, directory: UserDirectory | None = None, secret: str | None = None,
+                 token_ttl_minutes: int = 480, demo_logins: bool = True):
         self.runtime_dir = Path(runtime_dir)
+        self.directory = directory or UserDirectory(self.runtime_dir / "users.db")
         self.ttl = max(5, token_ttl_minutes) * 60
+        self.demo_logins = demo_logins
         self._secret = secret or self._load_or_create_secret()
-        self._users: dict[str, UserAccount] = {}
         self._revoked: dict[str, float] = {}
         self._failed: dict[str, list[float]] = {}
+        self._challenges: dict[str, dict[str, Any]] = {}
         self._lock = threading.Lock()
-        if demo_accounts:
-            # Hashed once at start-up with a fixed salt per account, so start-up stays fast and repeatable.
-            for a in DEMO_ACCOUNTS:
-                salt = hashlib.sha256(a["email"].encode()).digest()[:16]
-                self._users[a["email"]] = UserAccount(a["email"], a["name"], Role(a["role"]), hash_password(a["password"], salt), demo=True)
-        if users_file and Path(users_file).exists():
-            for u in json.loads(Path(users_file).read_text(encoding="utf-8")):
-                self._users[u["email"].lower()] = UserAccount(u["email"].lower(), u.get("name", u["email"]), Role(u["role"]), u["password_hash"])
+        self._rng = random.SystemRandom()
 
     @classmethod
-    def from_env(cls, runtime_dir: Path) -> "AuthService":
-        users_file = os.getenv("HR_USERS_FILE")
-        return cls(runtime_dir, secret=os.getenv("HR_JWT_SECRET") or None,
+    def from_env(cls, runtime_dir: Path, directory: UserDirectory | None = None) -> "AuthService":
+        return cls(runtime_dir, directory=directory, secret=os.getenv("HR_JWT_SECRET") or None,
                    token_ttl_minutes=int(os.getenv("HR_JWT_TTL_MINUTES", "480")),
-                   demo_accounts=_env_true("HR_DEMO_ACCOUNTS", "true"),
-                   users_file=Path(users_file) if users_file else None)
+                   demo_logins=_env_true("HR_DEMO_ACCOUNTS", "true"))
 
     # -- secret ----------------------------------------------------------------------------
     def _load_or_create_secret(self) -> str:
@@ -133,35 +97,109 @@ class AuthService:
         except OSError:
             return secrets.token_urlsafe(48)
 
-    # -- accounts ----------------------------------------------------------------------------
-    def demo_accounts(self) -> list[dict[str, str]]:
-        """What the login page shows on its quick-login buttons."""
-        return [{k: a[k] for k in ("email", "password", "role", "label", "name")} for a in DEMO_ACCOUNTS if a["email"] in self._users]
-
-    def authenticate(self, email: str, password: str) -> UserAccount:
-        key = (email or "").strip().lower()
+    # -- lockout -------------------------------------------------------------------------------
+    def _check_lockout(self, key: str) -> None:
         now = time.time()
         with self._lock:
             recent = [t for t in self._failed.get(key, []) if now - t < LOCKOUT_SECONDS]
             self._failed[key] = recent
             if len(recent) >= MAX_FAILED_LOGINS:
                 raise AuthError("Too many failed sign-in attempts. Try again in a few minutes.", 429)
-        user = self._users.get(key)
-        # Always run a hash check so unknown e-mails take as long as wrong passwords.
-        ok = verify_password(password or "", user.password_hash if user else hash_password("x", b"0" * 16))
-        if not user or not ok:
-            with self._lock:
-                self._failed.setdefault(key, []).append(now)
-            raise AuthError("Incorrect e-mail or password.")
+
+    def _fail(self, key: str) -> None:
+        with self._lock:
+            self._failed.setdefault(key, []).append(time.time())
+
+    # -- access check (shared by every sign-in method) -----------------------------------------
+    def check_access(self, employee_id: str) -> Employee:
+        """401 for an unknown or inactive ID, 403 for an employee whose role may not sign in."""
+        e = self.directory.get((employee_id or "").strip())
+        if not e or not e.is_active:
+            raise AuthError(INVALID_ID, 401)
+        if e.role not in ALLOWED_LOGIN_ROLES:
+            raise AuthError(ACCESS_DENIED, 403, employee=e)
+        return e
+
+    # -- auth code -------------------------------------------------------------------------------
+    def login_with_code(self, employee_id: str, auth_code: str) -> Employee:
+        key = (employee_id or "").strip()
+        self._check_lockout(key)
+        if not AUTH_CODE_RE.fullmatch(auth_code or ""):
+            raise AuthError("The auth code must be exactly 6 digits.", 422)
+        try:
+            e = self.check_access(key)
+        except AuthError as exc:
+            if exc.status == 401:
+                self.directory.check_code(key, auth_code)  # same work as a real check: no timing hint
+                self._fail(key)
+            raise
+        if not self.directory.check_code(e.employee_id, auth_code):
+            self._fail(key)
+            raise AuthError("Incorrect auth code.", 401)
         with self._lock:
             self._failed.pop(key, None)
-        return user
+        return e
+
+    # -- easy auth (number matching) -----------------------------------------------------------
+    def easy_auth_initiate(self, employee_id: str) -> dict[str, Any]:
+        key = (employee_id or "").strip()
+        self._check_lockout(key)
+        e = self.check_access(key)
+        number = self._rng.randint(10, 99)
+        options = {number}
+        while len(options) < 3:
+            options.add(self._rng.randint(10, 99))
+        shuffled = list(options)
+        self._rng.shuffle(shuffled)
+        challenge_id = secrets.token_urlsafe(18)
+        now = time.time()
+        with self._lock:
+            self._challenges = {k: v for k, v in self._challenges.items() if v["expires"] > now and not v["used"]}
+            self._challenges[challenge_id] = {"employee_id": e.employee_id, "number": number, "expires": now + CHALLENGE_TTL_SECONDS, "used": False}
+        return {"challenge_id": challenge_id, "display_number": number, "options": shuffled,
+                "expires_in": CHALLENGE_TTL_SECONDS, "name": e.name}
+
+    def easy_auth_verify(self, challenge_id: str, selected_number: int) -> Employee:
+        now = time.time()
+        with self._lock:
+            ch = self._challenges.get(challenge_id or "")
+            if not ch or ch["used"]:
+                raise AuthError("This sign-in request is no longer valid. Send a new Easy Auth request.", 401)
+            ch["used"] = True  # one answer per challenge, right or wrong
+            if ch["expires"] < now:
+                raise AuthError("The Easy Auth request expired. Send a new one.", 401)
+        key = ch["employee_id"]
+        if int(selected_number) != ch["number"]:
+            self._fail(key)
+            raise AuthError("The number didn't match. Send a new Easy Auth request.", 401)
+        # Re-check: access may have been revoked while the challenge was pending.
+        return self.check_access(key)
+
+    # -- demo ------------------------------------------------------------------------------------
+    def demo_accounts(self) -> list[dict[str, str]]:
+        """The one-click buttons on the sign-in page (authorised seeded employees only)."""
+        if not self.demo_logins:
+            return []
+        out = []
+        for eid in DEMO_LOGIN_IDS:
+            e = self.directory.get(eid)
+            if e and e.can_sign_in:
+                out.append({"employee_id": e.employee_id, "name": e.name, "role": e.role, "label": ROLE_TITLES[e.role], "designation": e.designation})
+        return out
+
+    def demo_login(self, employee_id: str) -> Employee:
+        if not self.demo_logins:
+            raise AuthError("Demo sign-in is turned off.", 403)
+        e = self.check_access(employee_id)  # unknown -> 401, blocked designation -> 403
+        if e.employee_id not in DEMO_LOGIN_IDS:
+            raise AuthError("Demo sign-in is only available for the demo Employee IDs 2001001, 2001002 and 2001003.", 403)
+        return e
 
     # -- tokens ------------------------------------------------------------------------------
-    def issue_token(self, user: UserAccount) -> tuple[str, int]:
+    def issue_token(self, e: Employee) -> tuple[str, int]:
         now = int(time.time())
-        claims = {"sub": user.email, "name": user.name, "role": user.role.value, "iss": ISSUER,
-                  "iat": now, "nbf": now, "exp": now + self.ttl, "jti": uuid.uuid4().hex}
+        claims = {"sub": e.employee_id, "name": e.name, "email": e.email, "designation": e.designation, "role": e.role,
+                  "iss": ISSUER, "iat": now, "nbf": now, "exp": now + self.ttl, "jti": uuid.uuid4().hex}
         return jwt.encode(claims, self._secret, algorithm=ALGORITHM), self.ttl
 
     def decode(self, token: str) -> dict[str, Any]:
@@ -175,15 +213,20 @@ class AuthService:
         with self._lock:
             if claims["jti"] in self._revoked:
                 raise AuthError("Session has been signed out.")
-        if claims["sub"] not in self._users:
-            raise AuthError("Account no longer exists.")
         return claims
 
-    def principal_from_token(self, token: str) -> Principal:
+    def employee_from_token(self, token: str) -> Employee:
         claims = self.decode(token)
-        user = self._users[claims["sub"]]
-        # Role comes from the account store, not only the token, so a role change applies at once.
-        return user.principal()
+        e = self.directory.get(str(claims["sub"]))
+        # Role and status come from the directory, not only the token, so a change applies at once.
+        if not e or not e.is_active:
+            raise AuthError("Your account is no longer active.")
+        if e.role not in ALLOWED_LOGIN_ROLES:
+            raise AuthError(ACCESS_DENIED, 403)
+        return e
+
+    def principal_from_token(self, token: str) -> Principal:
+        return principal_for(self.employee_from_token(token))
 
     def revoke(self, token: str) -> None:
         try:

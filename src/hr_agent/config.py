@@ -92,6 +92,11 @@ class Settings:
         return Path(_env("HR_RUNTIME_DIR", str(self.data_dir / "runtime")))  # type: ignore[arg-type]
 
     @property
+    def users_db_path(self) -> Path:
+        """SQLite employee directory used for web sign-in."""
+        return Path(_env("HR_USERS_DB", str(self.runtime_dir / "users.db")))  # type: ignore[arg-type]
+
+    @property
     def feedback_path(self) -> Path:
         return self.runtime_dir / "human_feedback.jsonl"
 

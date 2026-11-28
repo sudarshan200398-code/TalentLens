@@ -1,8 +1,8 @@
 import { ReactNode, useEffect, useState } from "react";
 import { NavLink, useLocation } from "react-router-dom";
-import { Bell, BookOpenText, Briefcase, LayoutDashboard, LogOut, Menu, MessageSquareText, Moon, ShieldCheck, Sun, UploadCloud, Users, X } from "lucide-react";
+import { Bell, BookOpenText, Briefcase, UserCog, LayoutDashboard, LogOut, Menu, MessageSquareText, Moon, ShieldCheck, Sun, UploadCloud, Users, X } from "lucide-react";
 import { ROLE_LABELS } from "../lib/api";
-import { useAuth } from "../lib/role";
+import { canOpen, useAuth } from "../lib/role";
 import { Avatar, cx } from "./ui";
 
 const NAV = [
@@ -14,6 +14,7 @@ const NAV = [
   { to: "/approvals", label: "Approvals", icon: ShieldCheck },
   { to: "/activity", label: "Activity", icon: Bell },
   { to: "/design-eval", label: "Design & Eval", icon: BookOpenText },
+  { to: "/users", label: "Users", icon: UserCog },
 ];
 
 function useDark() {
@@ -41,7 +42,7 @@ export default function Layout({ children }: { children: ReactNode }) {
         <div><div className="font-semibold leading-tight">TalentLens</div><div className="text-xs text-slate-500">Recruitment intelligence</div></div>
       </div>
       <nav className="flex-1 space-y-1 px-3">
-        {NAV.map(({ to, label, icon: Icon }) => (
+        {NAV.filter(({ to }) => canOpen(to, role)).map(({ to, label, icon: Icon }) => (
           <NavLink key={to} to={to} end={to === "/"} className={({ isActive }) => cx(
             "flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-medium transition",
             isActive ? "bg-brand-50 text-brand-700 dark:bg-brand-500/15 dark:text-brand-100" : "text-slate-600 hover:bg-slate-100 dark:text-slate-400 dark:hover:bg-slate-800/60")}>
@@ -79,14 +80,14 @@ export default function Layout({ children }: { children: ReactNode }) {
             <Avatar name={user?.name || "User"} size="sm" />
             <div className="hidden min-w-0 sm:block">
               <div className="truncate text-sm font-medium leading-tight">{user?.name}</div>
-              <div className="truncate text-xs text-slate-500">{user?.email}</div>
+              <div className="truncate text-xs text-slate-500">{user?.employee_id ? <>Employee ID <span className="font-mono">{user.employee_id}</span></> : user?.email}</div>
             </div>
             <span className={cx("whitespace-nowrap rounded-lg px-2 py-0.5 text-xs font-semibold",
               role === "hr_admin" ? "bg-violet-100 text-violet-700 dark:bg-violet-500/20 dark:text-violet-200"
                 : role === "recruiter" ? "bg-brand-100 text-brand-700 dark:bg-brand-500/20 dark:text-brand-100"
                 : role === "hiring_manager" ? "bg-teal-100 text-teal-700 dark:bg-teal-500/20 dark:text-teal-200"
                 : "bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-300")}>{ROLE_LABELS[role]}</span>
-            <button className="btn-ghost !p-2" onClick={() => signOut()} aria-label="Sign out" title="Sign out"><LogOut className="h-5 w-5" /></button>
+            <button className="btn-ghost !px-2.5 !py-2 text-sm" onClick={() => signOut()} aria-label="Sign out" title="Sign out"><LogOut className="h-5 w-5" /><span className="hidden md:inline">Logout</span></button>
           </div>
         </header>
         <main className="mx-auto max-w-7xl px-4 py-6 sm:px-6 lg:py-8">{children}</main>

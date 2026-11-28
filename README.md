@@ -36,7 +36,7 @@ hr-agent chat --role recruiter               # interactive; tools run as MCP ser
 hr-agent audit verify
 
 hr-agent serve                               # http://127.0.0.1:8000 : web app (add --host 0.0.0.0 on a server)
-pytest                                       # 274 tests
+pytest                                       # 294 tests
 python eval/run_eval.py                      # metrics + quality gates
 ```
 
@@ -69,16 +69,20 @@ A React + TypeScript + Tailwind single-page app (`frontend/`) served by the Fast
 
 ### Signing in
 
-The web app opens on a sign-in page. Use an email and password, or one of the four one-click demo accounts:
+The web app opens on an enterprise sign-in page. Enter an **Employee ID**, then either type the 6-digit **Auth Code** or use **Easy Auth** (number matching: the page shows a 2-digit number and the simulated Easy Auth prompt asks you to tap the same number; requests expire after 2 minutes). People come from a SQLite employee directory at `data/runtime/users.db` (`HR_USERS_DB` to move it), created and seeded on first start:
 
-| Account | Password | Role |
-|---|---|---|
-| `admin@talentlens.local` | `Admin@123` | HR admin |
-| `recruiter@talentlens.local` | `Recruiter@123` | Recruiter |
-| `manager@talentlens.local` | `Manager@123` | Hiring manager (contacts masked) |
-| `viewer@talentlens.local` | `Viewer@123` | Viewer (read-only, contacts masked) |
+| Employee ID | Name | Designation | Role | Can sign in |
+|---|---|---|---|---|
+| `2001001` | Priya Nair | HR Admin | `hr_admin` | yes |
+| `2001002` | Arjun Menon | Talent Acquisition Recruiter | `recruiter` | yes |
+| `2001003` | Karthik Rao | Hiring Manager | `hiring_manager` (contacts masked) | yes |
+| `2001004` | Rahul Verma | Systems Engineer | `employee` | **no**: 403, to test access denial |
 
-Sign-in returns a signed JWT (HS256), set as an HttpOnly, SameSite=Strict cookie and also returned for `Authorization: Bearer` use. Logout revokes the token, and five failed attempts lock an email for five minutes. Set `HR_JWT_SECRET` in production (otherwise a random secret is kept in `data/runtime/`) and `HR_DEMO_ACCOUNTS=false` to turn the demo accounts off. `HR_DEV_AUTH=true` still accepts `X-User-Id` / `X-User-Role` headers without a token, for tests and scripts only; it is off by default.
+The demo auth code is `123456` (`HR_DEMO_AUTH_CODE` changes it; codes are stored as salted PBKDF2 hashes). The login page also has one-click demo buttons for the three authorised IDs.
+
+**Access policy:** only `hr_admin`, `recruiter` and `hiring_manager` may sign in (`ALLOWED_LOGIN_ROLES`). Unknown or inactive IDs get 401; any other designation gets 403 on Auth Code, Easy Auth (before a challenge is issued) and demo sign-in, and the attempt is written to the audit log. There is no self sign-up. HR admins manage the directory on the **Users** page (add people with one of the three roles, change roles, revoke or restore access); changes apply to open sessions straight away because each request re-reads the role from the directory. The web UI hides pages a role can't use and shows "Access Denied" if someone types the address (for example a hiring manager opening `/approvals`, `/upload` or `/users`).
+
+Sign-in returns a signed JWT (HS256) with `sub` (Employee ID), `name`, `email`, `designation` and `role` from the directory, set as an HttpOnly, SameSite=Strict cookie and also returned for `Authorization: Bearer` use. Logout revokes the token, and five failed attempts lock an Employee ID for five minutes. Set `HR_JWT_SECRET` in production (otherwise a random secret is kept in `data/runtime/`) and `HR_DEMO_ACCOUNTS=false` to turn the demo buttons off. In production, Entra ID (with Microsoft Authenticator number matching) replaces the demo code. The `viewer` role still exists for the CLI and API scripts; `HR_DEV_AUTH=true` still accepts `X-User-Id` / `X-User-Role` headers without a token, for tests and scripts only; it is off by default.
 
 ### Other features
 
@@ -99,7 +103,9 @@ Sign-in returns a signed JWT (HS256), set as an HttpOnly, SameSite=Strict cookie
 
 | Endpoint | Who | Purpose |
 |---|---|---|
-| `POST /api/auth/login`, `POST /api/auth/logout`, `GET /api/auth/me` | anyone / signed in | Sign-in |
+| `POST /api/auth/login/auth-code`, `POST /api/auth/easy-auth/initiate`, `POST /api/auth/easy-auth/verify`, `POST /api/auth/demo-login` | anyone (3 roles get in) | Employee ID sign-in |
+| `POST /api/auth/logout`, `GET /api/auth/me` | signed in | Sign out, current user |
+| `GET /api/users`, `POST /api/users`, `PATCH /api/users/{employee_id}/role` | HR admin | Employee directory |
 | `GET /api/candidates/suggest?q=` | all roles | Autocomplete |
 | `GET /api/candidates/export` | all roles (masked for HM / viewer) | Excel download |
 | `PATCH /api/candidates/{id}` | recruiter, HR admin | Edit profile |
