@@ -4,6 +4,7 @@
 * ``azure_openai`` - Azure OpenAI via ``agent-framework-openai``. Uses Entra ID
   (``DefaultAzureCredential``) when no API key is set, per Microsoft security guidance.
 * ``openai`` - OpenAI API.
+* ``groq`` - Groq's OpenAI-compatible API (``GROQ_API_KEY``, ``GROQ_MODEL``), for demos and testing.
 """
 
 from __future__ import annotations
@@ -39,4 +40,8 @@ def build_chat_client(settings: Settings) -> Any:
         if not settings.openai_api_key:
             raise RuntimeError("OPENAI_API_KEY is required for provider openai")
         return OpenAIChatCompletionClient(model=settings.openai_model, api_key=settings.openai_api_key)
+    if provider == "groq":
+        if not settings.groq_api_key:
+            raise RuntimeError("GROQ_API_KEY is required for provider groq")
+        return OpenAIChatCompletionClient(model=settings.groq_model, api_key=settings.groq_api_key, base_url=settings.groq_base_url)
     raise ValueError(f"Unknown HR_LLM_PROVIDER '{settings.llm_provider}'")

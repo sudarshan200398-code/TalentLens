@@ -64,13 +64,17 @@ class Settings:
     graph_resume_folder: str = field(default_factory=lambda: _env("GRAPH_RESUME_FOLDER", "Resumes"))  # type: ignore[arg-type]
 
     # LLM
-    llm_provider: str = field(default_factory=lambda: _env("HR_LLM_PROVIDER", "local"))  # local | azure_openai | openai
+    llm_provider: str = field(default_factory=lambda: _env("HR_LLM_PROVIDER", "local"))  # local | azure_openai | openai | groq
     azure_openai_endpoint: str | None = field(default_factory=lambda: _env("AZURE_OPENAI_ENDPOINT"))
     azure_openai_deployment: str | None = field(default_factory=lambda: _env("AZURE_OPENAI_DEPLOYMENT"))
     azure_openai_api_key: str | None = field(default_factory=lambda: _env("AZURE_OPENAI_API_KEY"))
     azure_openai_api_version: str = field(default_factory=lambda: _env("AZURE_OPENAI_API_VERSION", "2024-10-21"))  # type: ignore[arg-type]
     openai_api_key: str | None = field(default_factory=lambda: _env("OPENAI_API_KEY"))
     openai_model: str = field(default_factory=lambda: _env("OPENAI_MODEL", "gpt-4o-mini"))  # type: ignore[arg-type]
+    # Groq (OpenAI-compatible API) - handy for demos and testing
+    groq_api_key: str | None = field(default_factory=lambda: _env("GROQ_API_KEY"))
+    groq_model: str = field(default_factory=lambda: _env("GROQ_MODEL", "llama-3.3-70b-versatile"))  # type: ignore[arg-type]
+    groq_base_url: str = field(default_factory=lambda: _env("GROQ_BASE_URL", "https://api.groq.com/openai/v1"))  # type: ignore[arg-type]
 
     # Tool transport for the agent: "mcp" spawns MCP servers over stdio; "inprocess" binds the same tools directly.
     tool_transport: str = field(default_factory=lambda: _env("HR_TOOL_TRANSPORT", "mcp"))

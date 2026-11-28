@@ -36,7 +36,7 @@ hr-agent chat --role recruiter               # interactive; tools run as MCP ser
 hr-agent audit verify
 
 hr-agent serve                               # http://127.0.0.1:8000 : web app
-pytest                                       # 227 tests
+pytest                                       # 229 tests
 python eval/run_eval.py                      # metrics + quality gates
 ```
 
@@ -77,6 +77,18 @@ npm run build                     # rebuild frontend/dist after UI changes
 
 ![Dashboard](docs/screenshots/dashboard.png)
 ![Job matching](docs/screenshots/matching.png)
+
+## Using Groq for demos and testing
+
+Copy `.env.example` to `.env` (it is git-ignored) and set:
+
+```
+HR_LLM_PROVIDER=groq
+GROQ_API_KEY=gsk_...            # from https://console.groq.com/keys
+GROQ_MODEL=llama-3.3-70b-versatile
+```
+
+Restart `hr-agent serve`. The HR assistant and the eval's LLM judge then use Groq; everything else stays local.
 
 ## Using real Microsoft services
 
