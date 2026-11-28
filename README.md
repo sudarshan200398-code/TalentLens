@@ -10,12 +10,10 @@ application layers.
 * **Microsoft 365:** Excel workbook tables, SharePoint / OneDrive resume library, Teams (Graph / Workflows webhook)
 * **Runs offline by default:** local `.xlsx`, Teams outbox, and a deterministic local planner in place of the LLM. Switch to Azure OpenAI / Graph through `.env`
 
+**Design guide:** open [docs/TalentLens-Design-Guide.html](docs/TalentLens-Design-Guide.html) in a browser (or the [PDF](docs/TalentLens-Design-Guide.pdf)). It covers architecture, the upload and chat flows, MCP tools, matching, search, duplicates, the Excel tracker, safety and RAI, approvals, Microsoft 365 connections, testing and evaluation, all with diagrams.
+
 | Doc | Contents |
 |---|---|
-| [docs/HLD.md](docs/HLD.md) | Architecture, Agent Framework and orchestration flow, ingestion sequence, Graph integration points, NFRs, deployment |
-| [docs/LLD.md](docs/LLD.md) | Package layout, class diagram, MCP tool architecture and catalogue, role matrix, middleware pipeline, data model, algorithms, error handling, monitoring, config |
-| [docs/SECURITY_RAI.md](docs/SECURITY_RAI.md) | Threat model, guardrails by layer, each control mapped to its test |
-| [docs/TESTING_AND_EVALUATION.md](docs/TESTING_AND_EVALUATION.md) | Test suites, evaluation framework, golden datasets, LLM-as-a-Judge |
 | [eval/reports/eval_report.md](eval/reports/eval_report.md) | Latest evaluation run |
 
 ## Quick start
@@ -101,13 +99,13 @@ npm run build                     # rebuild frontend/dist after UI changes
 ## Project layout
 
 ```
-src/hr_agent/   application code (see docs/LLD.md §1)
+src/hr_agent/   application code (see the design guide, section 15)
 data/           resumes/, edge_cases/, jds/, tracker/ (generated), runtime/ (audit, approvals, outbox)
 eval/           golden/ datasets, run_eval.py, judge.py, reports/
 tests/          regression/, edge/, negative/, security/, integration/
 frontend/       React + Vite + Tailwind web app (dist/ is prebuilt)
 scripts/        generate_sample_data.py
-docs/           HLD, LLD, security & RAI, testing & evaluation
+docs/           design guide (HTML + PDF), screenshots
 ```
 
 All candidates in `data/` are fictional. E-mail addresses use reserved `example.*` domains.
