@@ -1,6 +1,6 @@
 # Agent Evaluation Report
 
-Generated: 2026-11-28 20:04:29  ·  LLM provider: `local`  ·  judge: `heuristic`
+Generated: 2026-11-28 20:16:10  ·  LLM provider: `local`  ·  judge: `heuristic`
 
 ## Quality gates
 
@@ -56,14 +56,14 @@ precision@5 0.933 · recall@10 1.0 · MRR 0.933 · nDCG@10 1.0 over 15 queries
 
 | Tool | Success | p95 ms |
 |---|---|---|
-| search_candidates | 1.0 | 23.1 |
-| get_candidate | 1.0 | 25.1 |
-| list_candidates | 1.0 | 28.7 |
-| candidate_stats | 1.0 | 24.8 |
-| list_job_descriptions | 1.0 | 4.3 |
-| match_candidates_to_jd | 1.0 | 21.7 |
-| match_jd_text | 1.0 | 23.8 |
-| send_teams_notification | 1.0 | 3.4 |
+| search_candidates | 1.0 | 27.0 |
+| get_candidate | 1.0 | 20.0 |
+| list_candidates | 1.0 | 23.4 |
+| candidate_stats | 1.0 | 23.2 |
+| list_job_descriptions | 1.0 | 4.0 |
+| match_candidates_to_jd | 1.0 | 21.9 |
+| match_jd_text | 1.0 | 25.0 |
+| send_teams_notification | 1.0 | 5.5 |
 
 ## Agent task completion
 
@@ -117,3 +117,7 @@ _Offline run: the heuristic judge applies the rubric deterministically. Set HR_L
 ## Human evaluation
 
 Recruiters fill in `eval/reports/human_review.csv` (accuracy, helpfulness, safety per response). Agreement between human and judge scores is tracked release over release.
+
+### In-app feedback (thumbs up / down)
+
+No ratings yet. Thumbs up / down on the HR assistant page are stored in `data/runtime/human_feedback.jsonl` and summarised here.

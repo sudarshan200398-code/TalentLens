@@ -92,6 +92,10 @@ class Settings:
         return Path(_env("HR_RUNTIME_DIR", str(self.data_dir / "runtime")))  # type: ignore[arg-type]
 
     @property
+    def feedback_path(self) -> Path:
+        return self.runtime_dir / "human_feedback.jsonl"
+
+    @property
     def sync_inbox_dir(self) -> Path:
         """Local stand-in for the SharePoint / OneDrive resume folder (offline sync)."""
         return Path(_env("HR_SYNC_INBOX", str(self.data_dir / "sharepoint_inbox")))  # type: ignore[arg-type]

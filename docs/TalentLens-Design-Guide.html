@@ -182,7 +182,7 @@ footer .wrap { padding-block: 24px; }
       <span class="pill">Microsoft Agent Framework 1.26</span>
       <span class="pill">3 MCP tool servers</span>
       <span class="pill">Excel · SharePoint · Teams via Microsoft Graph</span>
-      <span class="pill">266 automated tests</span>
+      <span class="pill">274 automated tests</span>
     </div>
   </div>
 </header>
@@ -386,7 +386,7 @@ footer .wrap { padding-block: 24px; }
       <line class="ln" x1="230" y1="146" x2="386" y2="146" marker-end="url(#a3)"/><text class="t-s" x="238" y="140">passes question on</text>
       <line class="ln" x1="390" y1="186" x2="551" y2="186" marker-end="url(#a3)"/><text class="t-s" x="398" y="180">question + tools this role may use</text>
       <line class="ln" x1="555" y1="226" x2="394" y2="226" marker-end="url(#a3)"/><text class="t-s" x="400" y="220">“use the match tool”</text>
-      <line class="ln-acc" x1="390" y1="266" x2="716" y2="266" marker-end="url(#a3b)"/><text class="t-acc" x="400" y="260">tool call</text>
+      <line class="ln-acc" x1="390" y1="274" x2="716" y2="274" marker-end="url(#a3b)"/><text class="t-acc" x="400" y="260">tool call</text>
       <line class="ln-acc" x1="720" y1="306" x2="876" y2="306" marker-end="url(#a3b)"/><text class="t-acc" x="728" y="300">role OK, run it</text>
       <rect class="b" x="806" y="318" width="148" height="30" rx="6"/><text class="t-s" x="880" y="337" text-anchor="middle">read rows, score, log</text>
       <line class="ln-dash" x1="880" y1="366" x2="394" y2="366" marker-end="url(#a3)"/><text class="t-s" x="560" y="360">ranked list with reasons</text>
@@ -647,19 +647,19 @@ footer .wrap { padding-block: 24px; }
   <div class="sec-head">
     <span class="sec-num">13</span>
     <h2>Testing and measuring quality</h2>
-    <p class="intro">There are 266 automated tests in five groups, and a separate evaluation scores the system against a hand-made answer key (the “golden dataset”). A release has to pass every evaluation gate.</p>
+    <p class="intro">There are 274 automated tests in five groups, and a separate evaluation scores the system against a hand-made answer key (the “golden dataset”). A release has to pass every evaluation gate.</p>
   </div>
   <figure>
     <div class="scroll">
-    <svg viewBox="0 0 960 250" role="img" aria-label="Test counts by suite: regression 86, security 64, negative 35, edge 30, integration 51.">
+    <svg viewBox="0 0 960 250" role="img" aria-label="Test counts by suite: regression 86, security 64, negative 35, edge 30, integration 59.">
       <text class="t-b" x="10" y="38">Regression</text><rect class="b-accent" x="170" y="20" width="640" height="26" rx="6"/><text class="t-b" x="822" y="38">86</text>
       <text class="t-b" x="10" y="84">Security and AI safety</text><rect class="b-accent" x="170" y="66" width="476" height="26" rx="6"/><text class="t-b" x="658" y="84">64</text>
       <text class="t-b" x="10" y="130">Negative</text><rect class="b-accent" x="170" y="112" width="260" height="26" rx="6"/><text class="t-b" x="442" y="130">35</text>
       <text class="t-b" x="10" y="176">Edge cases</text><rect class="b-accent" x="170" y="158" width="223" height="26" rx="6"/><text class="t-b" x="405" y="176">30</text>
-      <text class="t-b" x="10" y="222">Integration</text><rect class="b-accent" x="170" y="204" width="379" height="26" rx="6"/><text class="t-b" x="561" y="222">51</text>
+      <text class="t-b" x="10" y="222">Integration</text><rect class="b-accent" x="170" y="204" width="439" height="26" rx="6"/><text class="t-b" x="621" y="222">59</text>
     </svg>
     </div>
-    <figcaption>Regression: results must not get worse (extraction, ranking, 12 full conversations). Security: tricks, roles, private data, approvals, audit and 12 attack prompts. Negative: bad files and bad inputs. Edge cases: duplicates, unusual names, empty tracker. Integration: real MCP servers, Microsoft Graph fakes, the web API, sign-in tokens, name search, Excel export, profile editing, resume sync, bulk stage changes, flag resolution, job description management, manual profiles, history and resume files.</figcaption>
+    <figcaption>Regression: results must not get worse (extraction, ranking, 12 full conversations). Security: tricks, roles, private data, approvals, audit and 12 attack prompts. Negative: bad files and bad inputs. Edge cases: duplicates, unusual names, empty tracker. Integration: real MCP servers, Microsoft Graph fakes, the web API, sign-in tokens, name search, Excel export, profile editing, resume sync, bulk stage changes, flag resolution, job description management, manual profiles, history, resume files, chat feedback, custom matching weights and the Design &amp; Eval page.</figcaption>
   </figure>
   <div class="scores">
     <div class="score"><span class="k">Profile fields read correctly</span><span class="v">100 %</span><span class="g">gate 90 % · pass</span></div>
@@ -730,7 +730,7 @@ python eval/run_eval.py</pre></div>
   <span class="d">notifications/</span>        <span class="c">Teams cards</span>
   <span class="d">integrations/</span>         <span class="c">Microsoft Graph client, SharePoint reader</span>
   <span class="d">security/</span>             <span class="c">roles, approvals, audit log, safety rules</span>
-<span class="d">tests/</span>                  <span class="c">the 266 tests in five groups</span>
+<span class="d">tests/</span>                  <span class="c">the 274 tests in five groups</span>
 <span class="d">eval/</span>                   <span class="c">answer key, scoring, AI judge, reports</span>
 <span class="d">data/</span>                   <span class="c">30 sample resumes, 7 job descriptions, tricky test files</span></pre>
 </section>

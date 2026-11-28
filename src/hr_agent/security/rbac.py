@@ -73,6 +73,8 @@ APP_ACTION_PERMISSIONS: dict[str, Permission] = {
     "create_job_description": Permission.JD_MANAGE,
     "update_job_description": Permission.JD_MANAGE,
     "archive_job_description": Permission.JD_MANAGE,
+    "run_match": Permission.MATCH_RUN,
+    "record_chat_feedback": Permission.CANDIDATE_READ,  # every signed-in role can use the assistant
 }
 
 # Critical tools: executed only after a human with approval:decide approves.

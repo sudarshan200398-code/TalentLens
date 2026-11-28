@@ -1,10 +1,42 @@
 import { FormEvent, useEffect, useRef, useState } from "react";
-import { Bot, Send, ShieldCheck, Sparkles } from "lucide-react";
+import { Bot, Check, Send, ShieldCheck, Sparkles, ThumbsDown, ThumbsUp } from "lucide-react";
 import { api, ROLE_LABELS } from "../lib/api";
 import { useRole } from "../lib/role";
 import { Markdown, cx } from "../components/ui";
 
-type Msg = { from: "user" | "bot"; text: string };
+type Msg = { from: "user" | "bot"; text: string; id?: string };
+
+/** Thumbs up / down under an assistant reply. Thumbs down offers an optional short comment. */
+function Feedback({ messageId }: { messageId: string }) {
+  const [state, setState] = useState<"idle" | "commenting" | "sending" | "done" | "error">("idle");
+  const [rating, setRating] = useState<"up" | "down" | null>(null);
+  const [comment, setComment] = useState("");
+  const submit = async (r: "up" | "down", note?: string) => {
+    setRating(r); setState("sending");
+    try {
+      const res = await api.send<{ status: string }>("/api/chat/feedback", "POST", { message_id: messageId, rating: r, comment: note?.trim() || null });
+      setState(res.status === "ok" ? "done" : "error");
+    } catch { setState("error"); }
+  };
+  if (state === "done") return <div className="mt-1.5 flex items-center gap-1 text-xs text-slate-400"><Check className="h-3.5 w-3.5 text-emerald-500" />Feedback recorded{rating === "down" ? ". Thanks, this helps us improve the answers." : ""}</div>;
+  const btn = "rounded-md p-1.5 text-slate-400 transition hover:bg-slate-100 hover:text-slate-700 disabled:opacity-50 dark:hover:bg-slate-800 dark:hover:text-slate-200";
+  return (
+    <div className="mt-1.5">
+      <div className="flex items-center gap-0.5">
+        <button className={cx(btn, rating === "up" && "text-emerald-600")} aria-label="Good answer" title="Good answer" disabled={state === "sending"} onClick={() => submit("up")}><ThumbsUp className="h-3.5 w-3.5" /></button>
+        <button className={cx(btn, rating === "down" && "text-rose-600")} aria-label="Bad answer" title="Bad answer" disabled={state === "sending"} onClick={() => { setRating("down"); setState("commenting"); }}><ThumbsDown className="h-3.5 w-3.5" /></button>
+        {state === "error" && <span className="ml-1 text-xs text-rose-600">Couldn't save feedback. Try again.</span>}
+      </div>
+      {state === "commenting" && (
+        <form className="mt-1.5 flex max-w-md gap-2" onSubmit={(e) => { e.preventDefault(); submit("down", comment); }}>
+          <input autoFocus className="input !py-1.5 text-xs" maxLength={500} value={comment} onChange={(e) => setComment(e.target.value)} placeholder="What was wrong? (optional)" aria-label="Feedback comment" />
+          <button className="btn-primary !px-3 !py-1.5 text-xs">Send</button>
+          <button type="button" className="btn-ghost !px-2 !py-1.5 text-xs" onClick={() => { setState("idle"); setRating(null); }}>Cancel</button>
+        </form>
+      )}
+    </div>
+  );
+}
 const SUGGESTIONS = [
   "Who are the top 3 candidates for JD-002?",
   "Find Python developers in Bangalore with 5+ years",
@@ -29,8 +61,8 @@ export default function Assistant() {
     setText("");
     setBusy(true);
     try {
-      const r = await api.send<{ reply: string }>("/api/chat", "POST", { message });
-      setMsgs((m) => [...m, { from: "bot", text: r.reply }]);
+      const r = await api.send<{ reply: string; message_id?: string }>("/api/chat", "POST", { message });
+      setMsgs((m) => [...m, { from: "bot", text: r.reply, id: r.message_id }]);
     } catch (e) { setMsgs((m) => [...m, { from: "bot", text: `Sorry, something went wrong: ${(e as Error).message}` }]); } finally { setBusy(false); }
   };
   const submit = (e: FormEvent) => { e.preventDefault(); send(text); };
@@ -57,8 +89,11 @@ export default function Assistant() {
           {msgs.map((m, i) => (
             <div key={i} className={cx("flex gap-3", m.from === "user" && "justify-end")}>
               {m.from === "bot" && <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-brand-600 text-white"><Bot className="h-4 w-4" /></div>}
-              <div className={cx("max-w-[85%] rounded-2xl px-4 py-3", m.from === "user" ? "rounded-br-md bg-brand-600 text-white" : "rounded-bl-md bg-slate-100 dark:bg-slate-800")}>
-                {m.from === "user" ? <p className="text-sm">{m.text}</p> : <Markdown text={m.text} />}
+              <div className="min-w-0 max-w-[85%]">
+                <div className={cx("rounded-2xl px-4 py-3", m.from === "user" ? "rounded-br-md bg-brand-600 text-white" : "rounded-bl-md bg-slate-100 dark:bg-slate-800")}>
+                  {m.from === "user" ? <p className="text-sm">{m.text}</p> : <Markdown text={m.text} />}
+                </div>
+                {m.from === "bot" && m.id && <Feedback messageId={m.id} />}
               </div>
             </div>
           ))}

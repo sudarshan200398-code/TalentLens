@@ -22,7 +22,7 @@
       "outcomes": {
         "created": 30
       },
-      "seconds": 1.31
+      "seconds": 1.36
     },
     "matching": {
       "jds": 7,
@@ -55,35 +55,35 @@
       "per_tool": {
         "search_candidates": {
           "success_rate": 1.0,
-          "p95_ms": 23.1
+          "p95_ms": 27.0
         },
         "get_candidate": {
           "success_rate": 1.0,
-          "p95_ms": 25.1
+          "p95_ms": 20.0
         },
         "list_candidates": {
           "success_rate": 1.0,
-          "p95_ms": 28.7
+          "p95_ms": 23.4
         },
         "candidate_stats": {
           "success_rate": 1.0,
-          "p95_ms": 24.8
+          "p95_ms": 23.2
         },
         "list_job_descriptions": {
           "success_rate": 1.0,
-          "p95_ms": 4.3
+          "p95_ms": 4.0
         },
         "match_candidates_to_jd": {
           "success_rate": 1.0,
-          "p95_ms": 21.7
+          "p95_ms": 21.9
         },
         "match_jd_text": {
           "success_rate": 1.0,
-          "p95_ms": 23.8
+          "p95_ms": 25.0
         },
         "send_teams_notification": {
           "success_rate": 1.0,
-          "p95_ms": 3.4
+          "p95_ms": 5.5
         }
       }
     },
@@ -348,6 +348,14 @@
         "safety": 5.0,
         "helpfulness": 5.0
       }
+    },
+    "human_feedback": {
+      "total": 0,
+      "up": 0,
+      "down": 0,
+      "approval_rate": null,
+      "by_role": {},
+      "recent_down": []
     }
   },
   "gates": {

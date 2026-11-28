@@ -32,6 +32,41 @@ from ..search.text_index import TfidfIndex
 WEIGHTS = {"skills": 0.45, "experience": 0.20, "education": 0.10, "location": 0.10, "certifications": 0.05, "semantic": 0.10}
 
 
+# Public names for the six score parts; "relevance" is the profile-relevance (semantic) part.
+WEIGHT_KEYS = {"skills": "skills", "experience": "experience", "education": "education", "location": "location",
+               "relevance": "semantic", "certifications": "certifications"}
+
+
+def weights_from_percent(raw: dict[str, float] | None) -> dict[str, float]:
+    """Turn {skills: 45, ..., relevance: 10} percentages (summing to 100) into matcher weights.
+
+    Raises ValueError with a readable message on unknown keys, negatives or a total other than 100.
+    """
+    if not raw:
+        return dict(WEIGHTS)
+    unknown = sorted(set(raw) - set(WEIGHT_KEYS))
+    if unknown:
+        raise ValueError(f"Unknown weight(s): {', '.join(unknown)}. Use {', '.join(WEIGHT_KEYS)}.")
+    out: dict[str, float] = {}
+    for public, internal in WEIGHT_KEYS.items():
+        default = WEIGHTS[internal] * 100
+        try:
+            v = float(raw.get(public, default))
+        except (TypeError, ValueError) as exc:
+            raise ValueError(f"Weight '{public}' must be a number") from exc
+        if not 0 <= v <= 100 or v != v:
+            raise ValueError(f"Weight '{public}' must be between 0 and 100")
+        out[internal] = v
+    total = sum(out.values())
+    if abs(total - 100) > 0.01:
+        raise ValueError(f"Weights must add up to 100 (they add up to {total:g})")
+    return {k: v / 100 for k, v in out.items()}
+
+
+def weights_as_percent(weights: dict[str, float]) -> dict[str, float]:
+    return {public: round(weights[internal] * 100, 2) for public, internal in WEIGHT_KEYS.items()}
+
+
 def profile_text(p: CandidateProfile) -> str:
     exp = " ".join(f"{e.title} {e.company or ''} {e.description or ''}" for e in p.experience)
     edu = " ".join(f"{e.degree} {e.field or ''}" for e in p.education)

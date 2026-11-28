@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
-import { Archive, ArchiveRestore, Briefcase, CheckCircle2, ClipboardPaste, Columns3, Loader2, Lock, MapPin, Pencil, Plus, Star, XCircle } from "lucide-react";
+import { Archive, ArchiveRestore, Briefcase, CheckCircle2, ChevronDown, ClipboardPaste, Columns3, Globe2, Loader2, Lock, MapPin, Pencil, Plus, RotateCcw, SlidersHorizontal, Star, XCircle } from "lucide-react";
 import { api, CandidateDetail, JobFull, MatchResult } from "../lib/api";
 import { can, useRole } from "../lib/role";
 import { useAsync } from "../lib/useAsync";
@@ -8,18 +8,72 @@ import { Avatar, Bar, Chip, Empty, ErrorNote, Modal, PageHeader, RiskFlags, Scor
 import JDEditor from "../components/JDEditor";
 import { useToast } from "../components/Toast";
 
-const COMPONENTS: [keyof MatchResult["breakdown"], string, number][] = [
-  ["skills", "Skills", 45], ["experience", "Experience", 20], ["education", "Education", 10], ["location", "Location", 10], ["semantic", "Profile relevance", 10], ["certifications", "Certifications", 5],
+type WeightKey = "skills" | "experience" | "education" | "location" | "relevance" | "certifications";
+type Weights = Record<WeightKey, number>;
+const DEFAULT_WEIGHTS: Weights = { skills: 45, experience: 20, education: 10, location: 10, relevance: 10, certifications: 5 };
+const REMOTE_PRESET: Weights = { skills: 55, experience: 20, education: 10, location: 0, relevance: 10, certifications: 5 };
+const COMPONENTS: [keyof MatchResult["breakdown"], string, WeightKey][] = [
+  ["skills", "Skills", "skills"], ["experience", "Experience", "experience"], ["education", "Education", "education"], ["location", "Location", "location"], ["semantic", "Relevance", "relevance"], ["certifications", "Certifications", "certifications"],
 ];
+const sameWeights = (a: Weights, b: Weights) => COMPONENTS.every(([, , k]) => a[k] === b[k]);
+
+/** Move one weight and spread the difference over the others (in proportion) so the total stays at 100. */
+function rebalance(w: Weights, key: WeightKey, value: number): Weights {
+  const v = Math.max(0, Math.min(100, Math.round(value)));
+  const others = COMPONENTS.map(([, , k]) => k).filter((k) => k !== key);
+  const pool = others.reduce((t, k) => t + w[k], 0);
+  const target = 100 - v;
+  const next: Weights = { ...w, [key]: v };
+  let given = 0;
+  others.forEach((k) => { next[k] = Math.floor(pool ? (w[k] / pool) * target : target / others.length); given += next[k]; });
+  // hand out the rounding remainder to the largest remaining weights first
+  const order = [...others].sort((a, b) => (pool ? w[b] - w[a] : 0));
+  for (let i = 0; given < target; i = (i + 1) % order.length) { next[order[i]] += 1; given += 1; }
+  return next;
+}
+
+function WeightsPanel({ weights, onChange }: { weights: Weights; onChange: (w: Weights) => void }) {
+  const [open, setOpen] = useState(false);
+  const custom = !sameWeights(weights, DEFAULT_WEIGHTS);
+  const total = COMPONENTS.reduce((t, [, , k]) => t + weights[k], 0);
+  return (
+    <div className="card">
+      <button className="flex w-full items-center justify-between gap-2 p-4 text-left" onClick={() => setOpen(!open)} aria-expanded={open}>
+        <span className="flex items-center gap-2 text-sm font-medium"><SlidersHorizontal className="h-4 w-4 text-brand-600" />Adjust scoring weights</span>
+        <span className="flex items-center gap-2">{custom && <Chip tone="amber">Custom</Chip>}<ChevronDown className={cx("h-4 w-4 text-slate-400 transition", open && "rotate-180")} /></span>
+      </button>
+      {open && (
+        <div className="border-t border-slate-100 p-4 dark:border-slate-800">
+          <div className="space-y-3">
+            {COMPONENTS.map(([, label, k]) => (
+              <label key={k} className="block">
+                <div className="mb-1 flex justify-between text-xs"><span className="text-slate-600 dark:text-slate-300">{label}</span><span className="font-semibold tabular-nums">{weights[k]}%</span></div>
+                <input type="range" min={0} max={100} step={1} value={weights[k]} aria-label={`${label} weight`}
+                  onChange={(e) => onChange(rebalance(weights, k, Number(e.target.value)))} className="w-full accent-brand-600" />
+              </label>
+            ))}
+          </div>
+          <div className={cx("mt-3 flex items-center gap-1.5 text-xs", total === 100 ? "text-emerald-600 dark:text-emerald-400" : "text-rose-600")}>
+            <CheckCircle2 className="h-3.5 w-3.5" />Total {total}%{total === 100 ? " · the other weights adjust automatically" : ""}</div>
+          <div className="mt-3 flex flex-wrap gap-2">
+            <button className="btn-outline !px-3 !py-1.5 text-xs" onClick={() => onChange(REMOTE_PRESET)}><Globe2 className="h-3.5 w-3.5" />Remote role preset</button>
+            <button className="btn-ghost !px-3 !py-1.5 text-xs" disabled={!custom} onClick={() => onChange(DEFAULT_WEIGHTS)}><RotateCcw className="h-3.5 w-3.5" />Reset defaults</button>
+          </div>
+          <p className="mt-2 text-xs text-slate-500">Applies to this session only. The remote preset ignores location and gives its 10% to skills.</p>
+        </div>
+      )}
+    </div>
+  );
+}
 
 
-function CompareModal({ items, jdTitle, onClose }: { items: MatchResult[]; jdTitle: string; onClose: () => void }) {
+function CompareModal({ items, jdTitle, weights, onClose }: { items: MatchResult[]; jdTitle: string; weights: Weights; onClose: () => void }) {
   const details = useAsync(() => Promise.all(items.map((m) => api.get<{ status: string; candidate?: CandidateDetail }>(`/api/candidates/${m.candidate_id}`).then((r) => r.candidate).catch(() => undefined))), [items.map((m) => m.candidate_id).join(",")]);
   const best = (vals: number[]) => Math.max(...vals);
   const scoreRow = (label: string, get: (m: MatchResult) => number, weight?: number) => {
     const vals = items.map(get); const top = best(vals);
     return (
-      <tr key={label}><th scope="row" className="py-2.5 pr-3 text-left text-xs font-medium text-slate-500">{label}{weight ? <span className="text-slate-400"> ({weight}%)</span> : null}</th>
+      <tr key={label}><th scope="row" className="py-2.5 pr-3 text-left text-xs font-medium text-slate-500">{label}{weight !== undefined ? <span className="text-slate-400"> ({weight}%)</span> : null}</th>
         {items.map((m, i) => (
           <td key={m.candidate_id} className="px-3 py-2.5 align-top">
             <div className="flex items-center gap-2"><span className={cx("w-10 text-sm tabular-nums", vals[i] === top && items.length > 1 ? "font-semibold text-emerald-600 dark:text-emerald-400" : "")}>{label === "Overall score" ? vals[i].toFixed(1) : `${Math.round(vals[i] * 100)}%`}</span>
@@ -42,7 +96,7 @@ function CompareModal({ items, jdTitle, onClose }: { items: MatchResult[]; jdTit
               <div className="min-w-0"><div className="truncate text-sm font-semibold">{m.full_name}</div><div className="truncate font-mono text-[11px] font-normal text-slate-400">{m.candidate_id}</div></div></div></th>))}</tr></thead>
           <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
             {scoreRow("Overall score", (m) => m.score)}
-            {COMPONENTS.map(([k, label, w]) => scoreRow(label, (m) => m.breakdown[k], w))}
+            {COMPONENTS.map(([k, label, w]) => scoreRow(label, (m) => m.breakdown[k], weights[w]))}
             {textRow("Experience", (_m, c) => c ? `${c.total_experience_years} yrs${c.current_title ? ` · ${c.current_title}` : ""}` : "…")}
             {textRow("Location", (_m, c) => c ? c.location || "-" : "…")}
             {textRow("Education", (_m, c) => c ? (c.education[0]?.degree || "-") : "…")}
@@ -72,8 +126,12 @@ export default function Matching() {
   const [selected, setSelected] = useState<string>("");
   const [jdText, setJdText] = useState("");
   const [topK, setTopK] = useState(5);
+  const [weights, setWeights] = useState<Weights>(DEFAULT_WEIGHTS);
+  const [applied, setApplied] = useState<Weights>(DEFAULT_WEIGHTS);
+  useEffect(() => { const t = setTimeout(() => setApplied(weights), 350); return () => clearTimeout(t); }, [weights]);
+  const weightKey = COMPONENTS.map(([, , k]) => applied[k]).join("-");
   const [busy, setBusy] = useState(false);
-  const [res, setRes] = useState<{ title: string; results: MatchResult[]; error?: string } | null>(null);
+  const [res, setRes] = useState<{ title: string; results: MatchResult[]; weights?: Weights; error?: string } | null>(null);
 
   const openJobs = (jobs.data?.jobs || []).filter((j) => j.status !== "archived");
   const archivedJobs = (jobs.data?.jobs || []).filter((j) => j.status === "archived");
@@ -86,16 +144,17 @@ export default function Matching() {
     if (r.status === "ok") { toast(restore ? `${j.title} reopened` : `${j.title} archived`, "success"); setConfirmArchive(false); jobs.reload(); }
     else toast(r.error || "Not permitted", "error");
   };
-  useEffect(() => { if (mode === "stored" && selected && can.match(role)) run(); /* eslint-disable-next-line react-hooks/exhaustive-deps */ }, [selected, topK, role, mode]);
+  useEffect(() => { if (mode === "stored" && selected && can.match(role)) run(); /* eslint-disable-next-line react-hooks/exhaustive-deps */ }, [selected, topK, role, mode, weightKey]);
+  useEffect(() => { if (mode === "paste" && res && jdText.trim()) run(); /* eslint-disable-next-line react-hooks/exhaustive-deps */ }, [weightKey]);
 
   async function run() {
     setBusy(true);
     try {
-      const r = mode === "stored"
-        ? await api.get<{ status: string; jd?: { title: string }; results: MatchResult[]; error?: string }>(`/api/jds/${selected}/matches?top_k=${topK}`)
-        : await api.send<{ status: string; parsed_jd?: { title: string }; results: MatchResult[]; error?: string }>("/api/jds/match-text", "POST", { jd_text: jdText, top_k: topK });
+      const body: Record<string, unknown> = mode === "stored" ? { jd_id: selected, top_k: topK } : { jd_text: jdText, top_k: topK };
+      if (!sameWeights(applied, DEFAULT_WEIGHTS)) body.weights = applied;
+      const r = await api.send<{ status: string; jd?: { title: string }; results: MatchResult[]; weights?: Weights; error?: string }>("/api/match", "POST", body);
       if (r.status !== "ok") setRes({ title: "", results: [], error: r.error || "Not permitted" });
-      else setRes({ title: ("jd" in r && r.jd?.title) || ("parsed_jd" in r && r.parsed_jd?.title) || "Job description", results: r.results });
+      else setRes({ title: r.jd?.title || "Job description", results: r.results, weights: r.weights || applied });
     } catch (e) { setRes({ title: "", results: [], error: String((e as Error).message) }); } finally { setBusy(false); }
   }
 
@@ -161,11 +220,12 @@ export default function Matching() {
               <button className="btn-primary mt-3 w-full" disabled={!jdText.trim() || busy} onClick={run}><ClipboardPaste className="h-4 w-4" />Find matches</button>
             </div>
           )}
+          <WeightsPanel weights={weights} onChange={setWeights} />
         </div>
 
         <div>
           <div className="mb-3 flex items-center justify-between gap-3">
-            <div className="min-w-0"><div className="truncate font-semibold">{res?.title || job?.title || "Results"}</div><div className="text-xs text-slate-500">Decision support only. Review profiles before shortlisting.</div></div>
+            <div className="min-w-0"><div className="truncate font-semibold">{res?.title || job?.title || "Results"}</div><div className="text-xs text-slate-500">Decision support only. Review profiles before shortlisting.{res?.weights && !sameWeights(res.weights, DEFAULT_WEIGHTS) ? <span className="ml-1 font-medium text-amber-700 dark:text-amber-300">Custom weights in use.</span> : null}</div></div>
             <select value={topK} onChange={(e) => setTopK(Number(e.target.value))} className="rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm dark:border-slate-700 dark:bg-slate-900" aria-label="Number of results">
               {[3, 5, 10, 20].map((n) => <option key={n} value={n}>Top {n}</option>)}
             </select>
@@ -188,7 +248,7 @@ export default function Matching() {
                   </div>
                   <div className="mt-4 grid gap-x-6 gap-y-2.5 sm:grid-cols-3">
                     {COMPONENTS.map(([k, label, w]) => (
-                      <div key={k}><div className="mb-1 flex justify-between text-xs"><span className="text-slate-500">{label} <span className="text-slate-400">({w}%)</span></span><span className="font-medium tabular-nums">{Math.round(m.breakdown[k] * 100)}%</span></div>
+                      <div key={k}><div className="mb-1 flex justify-between text-xs"><span className="text-slate-500">{label} <span className="text-slate-400">({(res.weights || DEFAULT_WEIGHTS)[w]}%)</span></span><span className="font-medium tabular-nums">{Math.round(m.breakdown[k] * 100)}%</span></div>
                         <Bar value={m.breakdown[k]} color={m.breakdown[k] >= 0.75 ? "bg-emerald-500" : m.breakdown[k] >= 0.4 ? "bg-brand-500" : "bg-amber-400"} /></div>
                     ))}
                   </div>
@@ -213,7 +273,7 @@ export default function Matching() {
           </div>
         </div>
       )}
-      {comparing && compareItems.length >= 2 && <CompareModal items={compareItems} jdTitle={res?.title || "this role"} onClose={() => setComparing(false)} />}
+      {comparing && compareItems.length >= 2 && <CompareModal items={compareItems} jdTitle={res?.title || "this role"} weights={res?.weights || DEFAULT_WEIGHTS} onClose={() => setComparing(false)} />}
       {editing && <JDEditor jd={editing === "new" ? undefined : editing} onClose={() => setEditing(null)}
         onSaved={(jd) => { toast(editing === "new" ? `Created ${jd.jd_id}: ${jd.title}` : `Saved ${jd.jd_id}`, "success"); setEditing(null); setMode("stored"); setSelected(jd.jd_id); jobs.reload(); if (jd.jd_id === selected) run(); }} />}
     </>

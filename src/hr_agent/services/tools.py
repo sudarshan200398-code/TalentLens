@@ -19,6 +19,7 @@ import base64
 import binascii
 import functools
 import re
+from datetime import datetime, timezone
 from typing import Any, Callable
 
 from ..domain.models import CandidateStatus, SearchQuery
@@ -36,6 +37,7 @@ from ..security.rbac import (
     Principal,
     authorize_tool,
 )
+from ..matching.matcher import WEIGHTS, JobMatcher, weights_as_percent, weights_from_percent
 from ..repository.base import change_context, note_change
 from .container import Container
 
@@ -197,6 +199,55 @@ class HRToolService:
         ranked = self.c.matcher.rank(jd, self.c.repository.list_all(), top_k=max(1, min(int(top_k), 50)), min_score=float(min_score))
         return {"status": "ok", "jd": {"jd_id": jd.jd_id, "title": jd.title}, "results": [r.model_dump() for r in ranked],
                 "note": "Scores are decision support only; a recruiter must review before any candidate decision."}
+
+    @tool_guard
+    def run_match(self, jd_id: str | None = None, jd_text: str | None = None, top_k: int = 5,
+                  weights: dict[str, float] | None = None) -> dict[str, Any]:
+        """Web app matching with optional per-run weights (percent, summing to 100). Defaults stay 45/20/10/10/10/5."""
+        try:
+            w = weights_from_percent(weights)
+        except ValueError as exc:
+            raise ToolInputError(str(exc)) from exc
+        if bool(jd_id) == bool(jd_text):
+            raise ToolInputError("Give either jd_id or jd_text")
+        if jd_id:
+            if not re.fullmatch(r"[A-Za-z0-9_-]{1,40}", jd_id):
+                raise ToolInputError("Invalid jd_id")
+            jd = self.c.jds.get(jd_id)
+            if not jd:
+                return {"status": "not_found", "jd_id": jd_id}
+        else:
+            if len(jd_text or "") > 8000:
+                raise ToolInputError("jd_text must be 1..8000 characters")
+            if detect_prompt_injection(jd_text or "").is_injection:
+                metrics.incr("guardrail.injection.jd")
+                raise ToolInputError("The job description contains instructions that look like prompt injection; please remove them.")
+            jd = self.c.jds.from_text(jd_text or "")
+        matcher = self.c.matcher if w == WEIGHTS else JobMatcher(w)
+        ranked = matcher.rank(jd, self.c.repository.list_all(), top_k=max(1, min(int(top_k), 50)))
+        if w != WEIGHTS:
+            metrics.incr("match.custom_weights")
+        return {"status": "ok", "jd": {"jd_id": jd.jd_id, "title": jd.title}, "weights": weights_as_percent(w),
+                "custom_weights": w != WEIGHTS, "results": [r.model_dump() for r in ranked],
+                "note": "Scores are decision support only; a recruiter must review before any candidate decision."}
+
+    @tool_guard
+    def record_chat_feedback(self, message_id: str, rating: str, session_id: str | None = None,
+                             comment: str | None = None, question: str | None = None, response: str | None = None) -> dict[str, Any]:
+        """Append a thumbs up/down on an assistant reply to data/runtime/human_feedback.jsonl (human evaluation)."""
+        if rating not in ("up", "down"):
+            raise ToolInputError("rating must be 'up' or 'down'")
+        if not re.fullmatch(r"[A-Za-z0-9_-]{1,64}", message_id or ""):
+            raise ToolInputError("Invalid message_id")
+        if session_id is not None and not re.fullmatch(r"[A-Za-z0-9_-]{1,64}", session_id):
+            raise ToolInputError("Invalid session_id")
+        entry = {"ts": datetime.now(timezone.utc).isoformat(timespec="seconds"), "session_id": session_id,
+                 "message_id": message_id, "rating": rating,
+                 "comment": (comment or "").strip()[:500] or None, "role": self.principal.role.value,
+                 "question": (question or "")[:2000] or None, "response": (response or "")[:4000] or None}
+        self.c.feedback.append(entry)
+        metrics.incr(f"feedback.{rating}")
+        return {"status": "ok", "recorded": {k: entry[k] for k in ("ts", "message_id", "rating")}}
 
     @tool_guard
     def match_jd_text(self, jd_text: str, top_k: int = 5) -> dict[str, Any]:

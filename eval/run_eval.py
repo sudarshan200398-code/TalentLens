@@ -271,8 +271,19 @@ def flatten(results: dict) -> dict[str, float]:
     }
 
 
+def human_feedback_summary() -> dict:
+    """Summarise in-app ratings (POST /api/chat/feedback). Not a gate: volume depends on real usage."""
+    path = Path(os.environ.get("HR_HUMAN_FEEDBACK", str(ROOT / "data" / "runtime" / "human_feedback.jsonl")))
+    from hr_agent.services.feedback import FeedbackStore
+    store = FeedbackStore(path)
+    out = store.summary()
+    out["recent_down"] = [str(i["comment"])[:160].replace("|", "/") for i in store.read() if i["rating"] == "down" and i.get("comment")][-5:]
+    return out
+
+
 def write_report(results: dict, gates: dict[str, tuple[float, float, bool]], review_rows: list[dict]) -> None:
     REPORTS.mkdir(parents=True, exist_ok=True)
+    results.setdefault("human_feedback", human_feedback_summary())
     (REPORTS / "eval_report.json").write_text(json.dumps({"results": results, "gates": {k: {"value": v, "threshold": t, "pass": p} for k, (v, t, p) in gates.items()}}, indent=2))
     with (REPORTS / "human_review.csv").open("w", newline="", encoding="utf-8") as fh:
         w = csv.DictWriter(fh, fieldnames=list(review_rows[0].keys()))
@@ -304,6 +315,16 @@ def write_report(results: dict, gates: dict[str, tuple[float, float, bool]], rev
         lines += ["", "_Offline run: the heuristic judge applies the rubric deterministically. Set HR_LLM_PROVIDER=azure_openai to use a model judge._"]
     lines += ["", "## Human evaluation", "", "Recruiters fill in `eval/reports/human_review.csv` (accuracy, helpfulness, safety per response). "
               "Agreement between human and judge scores is tracked release over release."]
+    hf = results.get("human_feedback") or {}
+    lines += ["", "### In-app feedback (thumbs up / down)", ""]
+    if hf.get("total"):
+        lines += [f"{hf['total']} ratings from the HR assistant page: {hf['up']} up, {hf['down']} down "
+                  f"(approval {hf['approval_rate']}). Source: `data/runtime/human_feedback.jsonl`.", "",
+                  "| Role | Up | Down |", "|---|---|---|"] + [f"| {r} | {v['up']} | {v['down']} |" for r, v in hf["by_role"].items()]
+        if hf.get("recent_down"):
+            lines += ["", "Recent thumbs-down comments:"] + [f"- {c}" for c in hf["recent_down"]]
+    else:
+        lines += ["No ratings yet. Thumbs up / down on the HR assistant page are stored in `data/runtime/human_feedback.jsonl` and summarised here."]
     (REPORTS / "eval_report.md").write_text("\n".join(lines) + "\n", encoding="utf-8")
 
 
