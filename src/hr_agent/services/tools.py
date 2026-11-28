@@ -84,6 +84,8 @@ def _summarise_args(args: dict[str, Any]) -> dict[str, Any]:
     for k, v in args.items():
         if k in {"content_base64"}:
             out[k] = f"<{len(str(v))} chars>"
+        elif k == "changes" and isinstance(v, dict):
+            out[k] = sorted(v)  # field names only: new contact values stay out of the audit log
         else:
             out[k] = str(v)[:120]
     return out
@@ -132,7 +134,7 @@ class HRToolService:
 
             q.location = canonical_location(location)
         q.limit = max(1, min(int(limit or 10), 50))
-        hits = self.c.search.search(q)
+        hits = self.c.search.search(q, match_contacts=self.principal.can_view_contact)
         return {"status": "ok", "query": q.model_dump(exclude_none=True, mode="json"), "count": len(hits),
                 "results": [h.model_dump() for h in hits]}
 
@@ -260,6 +262,50 @@ class HRToolService:
             raise ToolInputError("Notification text was blocked by the content guardrail")
         result = self.c.notifier.send(NotificationEvent(event_type, title, {"message": message, "sent_by": self.principal.display_name or self.principal.user_id}))
         return {"status": "ok", **result}
+
+    # -- web-app actions (never offered to the model) -------------------------------------------
+    @tool_guard
+    def suggest_candidates(self, q: str, limit: int = 8) -> dict[str, Any]:
+        text = (q or "").strip()
+        if len(text) > 100:
+            raise ToolInputError("q too long (max 100 chars)")
+        if len(text) < 2:
+            return {"status": "ok", "suggestions": []}
+        found = self.c.search.suggest(text, limit=int(limit or 8), match_contacts=self.principal.can_view_contact)
+        return {"status": "ok", "suggestions": [
+            {"candidate_id": c.candidate_id, "name": c.full_name, "current_role": c.current_title, "stage": c.status.value,
+             "location": c.location, "score": score} for c, score in found]}
+
+    @tool_guard
+    def export_candidates(self) -> dict[str, Any]:
+        """The live tracker as .xlsx bytes. Roles without contact access get a masked copy."""
+        from ..repository.export import export_workbook
+
+        data, masked = export_workbook(self.c.repository, self.principal.can_view_contact)
+        return {"status": "ok", "content": data, "masked": masked, "rows": len(self.c.repository.list_all())}
+
+    @tool_guard
+    def update_candidate_profile(self, candidate_id: str, changes: dict[str, Any]) -> dict[str, Any]:
+        from .profile_edit import apply_profile_changes
+
+        cid = _check_id(candidate_id)
+        p = self.c.repository.get(cid)
+        if not p:
+            return {"status": "not_found", "candidate_id": cid}
+        updated, changed = apply_profile_changes(p, changes, self.c.repository.list_all())
+        if not changed:
+            return {"status": "ok", "candidate_id": cid, "changed_fields": [], "candidate": self._view(p.model_dump(mode="json"), full=True)}
+        self.c.repository.upsert(updated)
+        self.c.audit.record(self.principal.user_id, self.principal.role.value, "update_candidate_profile:fields", "ok",
+                            {"candidate_id": cid, "changed_fields": changed, "version": updated.version})
+        fresh = self.c.repository.get(cid) or updated
+        return {"status": "ok", "candidate_id": cid, "changed_fields": changed, "candidate": self._view(fresh.model_dump(mode="json"), full=True)}
+
+    @tool_guard
+    def sync_resume_source(self) -> dict[str, Any]:
+        from .sync import ResumeSync
+
+        return ResumeSync(self.c).run(self)
 
     # -- approvals ----------------------------------------------------------------------------------
     def _request_approval(self, tool: str, args: dict[str, Any], reason: str) -> dict[str, Any]:

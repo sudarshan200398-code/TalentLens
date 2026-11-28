@@ -27,6 +27,8 @@ def make_settings(tmp: Path, monkeypatch: pytest.MonkeyPatch) -> Settings:
     monkeypatch.setenv("HR_NOTIFIER", "outbox")
     monkeypatch.setenv("HR_REPOSITORY", "excel")
     monkeypatch.setenv("HR_LLM_PROVIDER", "local")
+    monkeypatch.setenv("HR_DEV_AUTH", "true")  # header auth for API tests; JWT login is tested separately
+    monkeypatch.setenv("HR_SYNC_INBOX", str(tmp / "sharepoint_inbox"))
     return Settings()
 
 

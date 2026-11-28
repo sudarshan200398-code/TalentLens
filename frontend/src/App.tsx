@@ -7,8 +7,14 @@ import Matching from "./pages/Matching";
 import Assistant from "./pages/Assistant";
 import Approvals from "./pages/Approvals";
 import Activity from "./pages/Activity";
+import Login from "./pages/Login";
+import { useAuth } from "./lib/role";
+import { Spinner } from "./components/ui";
 
 export default function App() {
+  const { user, checking } = useAuth();
+  if (checking) return <div className="flex min-h-screen items-center justify-center"><Spinner label="Checking your session" /></div>;
+  if (!user) return <Login />;
   return (
     <Layout>
       <Routes>

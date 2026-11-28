@@ -41,7 +41,7 @@ export default function Matching() {
     toast(r.status === "ok" ? `${m.full_name} shortlisted` : r.error || "Not permitted", r.status === "ok" ? "success" : "error");
   };
 
-  if (!can.match(role)) return <><PageHeader title="Job matching" /><div className="card"><Empty icon={<Lock className="h-6 w-6" />} title="Matching isn't available for viewers" text="Switch to Recruiter, Hiring manager or HR admin." /></div></>;
+  if (!can.match(role)) return <><PageHeader title="Job matching" /><div className="card"><Empty icon={<Lock className="h-6 w-6" />} title="Matching isn't available for viewers" text="Sign in as a recruiter, hiring manager or HR admin to rank candidates." /></div></>;
   const job = jobs.data?.jobs.find((j) => j.jd_id === selected);
 
   return (

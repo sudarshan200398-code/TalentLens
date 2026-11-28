@@ -1,9 +1,9 @@
 import { ReactNode, useEffect, useState } from "react";
 import { NavLink, useLocation } from "react-router-dom";
-import { Bell, Briefcase, ChevronDown, LayoutDashboard, Menu, MessageSquareText, Moon, ShieldCheck, Sun, UploadCloud, Users, X } from "lucide-react";
-import { ROLES } from "../lib/api";
-import { useRole } from "../lib/role";
-import { cx } from "./ui";
+import { Bell, Briefcase, LayoutDashboard, LogOut, Menu, MessageSquareText, Moon, ShieldCheck, Sun, UploadCloud, Users, X } from "lucide-react";
+import { ROLE_LABELS } from "../lib/api";
+import { useAuth } from "../lib/role";
+import { Avatar, cx } from "./ui";
 
 const NAV = [
   { to: "/", label: "Dashboard", icon: LayoutDashboard },
@@ -25,7 +25,7 @@ function useDark() {
 }
 
 export default function Layout({ children }: { children: ReactNode }) {
-  const { role, setRole } = useRole();
+  const { user, role, signOut } = useAuth();
   const [open, setOpen] = useState(false);
   const [dark, setDark] = useDark();
   const loc = useLocation();
@@ -72,14 +72,19 @@ export default function Layout({ children }: { children: ReactNode }) {
           <button className="btn-ghost !p-2 lg:hidden" onClick={() => setOpen(true)} aria-label="Open menu"><Menu className="h-5 w-5" /></button>
           <div className="flex-1" />
           <button className="btn-ghost !p-2" onClick={() => setDark(!dark)} aria-label="Toggle theme">{dark ? <Sun className="h-5 w-5" /> : <Moon className="h-5 w-5" />}</button>
-          <label className="relative flex items-center">
-            <span className="sr-only">Signed-in role</span>
-            <select value={role} onChange={(e) => setRole(e.target.value as typeof role)}
-              className="appearance-none rounded-xl border border-slate-200 bg-white py-2 pl-3 pr-9 text-sm font-medium shadow-sm focus:outline-none focus:ring-2 focus:ring-brand-400 dark:border-slate-700 dark:bg-slate-900">
-              {ROLES.map((r) => <option key={r.value} value={r.value}>{r.label}</option>)}
-            </select>
-            <ChevronDown className="pointer-events-none absolute right-3 h-4 w-4 text-slate-400" />
-          </label>
+          <div className="flex min-w-0 items-center gap-3 border-l border-slate-200 pl-3 dark:border-slate-800">
+            <Avatar name={user?.name || "User"} size="sm" />
+            <div className="hidden min-w-0 sm:block">
+              <div className="truncate text-sm font-medium leading-tight">{user?.name}</div>
+              <div className="truncate text-xs text-slate-500">{user?.email}</div>
+            </div>
+            <span className={cx("whitespace-nowrap rounded-lg px-2 py-0.5 text-xs font-semibold",
+              role === "hr_admin" ? "bg-violet-100 text-violet-700 dark:bg-violet-500/20 dark:text-violet-200"
+                : role === "recruiter" ? "bg-brand-100 text-brand-700 dark:bg-brand-500/20 dark:text-brand-100"
+                : role === "hiring_manager" ? "bg-teal-100 text-teal-700 dark:bg-teal-500/20 dark:text-teal-200"
+                : "bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-300")}>{ROLE_LABELS[role]}</span>
+            <button className="btn-ghost !p-2" onClick={() => signOut()} aria-label="Sign out" title="Sign out"><LogOut className="h-5 w-5" /></button>
+          </div>
         </header>
         <main className="mx-auto max-w-7xl px-4 py-6 sm:px-6 lg:py-8">{children}</main>
       </div>

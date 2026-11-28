@@ -1,8 +1,13 @@
 """FastAPI application: resume uploader, chat, search, matching, approvals and monitoring.
 
-Authentication: in production put the API behind Entra ID (App Service Authentication or
-validate the bearer JWT and call :func:`principal_from_claims`). For local development the
-``X-User-Id`` / ``X-User-Role`` headers are accepted when ``HR_DEV_AUTH=true`` (default).
+Authentication:
+
+* The web app signs in with ``POST /api/auth/login``. The API answers with a signed JWT, both in
+  the body (for ``Authorization: Bearer``) and as an HttpOnly, SameSite=Strict cookie.
+* Every ``/api`` route except health, login and the demo-account list needs a valid token.
+* ``HR_DEV_AUTH=true`` also accepts ``X-User-Id`` / ``X-User-Role`` headers when no token is
+  sent, for automated tests and scripts. It is off by default; never enable it on a public server.
+* In production, put Entra ID in front and map app roles with :func:`principal_from_claims`.
 """
 
 from __future__ import annotations
@@ -13,7 +18,9 @@ from typing import Any
 
 from pathlib import Path
 
-from fastapi import Depends, FastAPI, File, Header, HTTPException, UploadFile
+from datetime import datetime, timezone
+
+from fastapi import Depends, FastAPI, File, Header, HTTPException, Request, Response, UploadFile
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse, HTMLResponse
 from fastapi.staticfiles import StaticFiles
@@ -23,6 +30,7 @@ from ..agents.hr_assistant import HRAssistant
 from ..config import get_settings
 from ..observability.logging_setup import configure_logging, new_correlation_id
 from ..observability.metrics import metrics
+from ..security.auth import COOKIE_NAME, AuthError, AuthService
 from ..security.rbac import ROLE_PERMISSIONS, Permission, Principal, Role
 from ..services.container import build_container
 from ..services.tools import HRToolService
@@ -30,23 +38,42 @@ from ..services.tools import HRToolService
 settings = get_settings()
 configure_logging(settings.log_level, settings.log_json)
 container = build_container(settings)
-app = FastAPI(title="HR Recruitment Intelligence Agent", version="0.1.0")
+auth = AuthService.from_env(settings.runtime_dir)
+app = FastAPI(title="HR Recruitment Intelligence Agent", version="0.2.0")
 _assistants: dict[tuple[str, str], HRAssistant] = {}
 FRONTEND_DIST = Path(os.getenv("HR_FRONTEND_DIST", str(Path(__file__).resolve().parents[3] / "frontend" / "dist")))
 # Vite dev server only; production serves the built SPA from the same origin.
-app.add_middleware(CORSMiddleware, allow_origins=["http://localhost:5173", "http://127.0.0.1:5173"], allow_methods=["*"], allow_headers=["*"])
+app.add_middleware(CORSMiddleware, allow_origins=["http://localhost:5173", "http://127.0.0.1:5173"], allow_methods=["*"], allow_headers=["*"], allow_credentials=True)
 MAX_FILES_PER_UPLOAD = 25
 
 
-def current_principal(x_user_id: str = Header("dev-recruiter"), x_user_role: str = Header("recruiter")) -> Principal:
-    if os.getenv("HR_DEV_AUTH", "true").lower() != "true":
-        raise HTTPException(401, "Entra ID authentication required")
-    try:
-        role = Role(x_user_role)
-    except ValueError as exc:
-        raise HTTPException(403, "Unknown role") from exc
+def dev_auth_enabled() -> bool:
+    return os.getenv("HR_DEV_AUTH", "false").strip().lower() == "true"
+
+
+def _request_token(request: Request) -> str | None:
+    header = request.headers.get("authorization", "")
+    if header.lower().startswith("bearer "):
+        return header[7:].strip() or None
+    return request.cookies.get(COOKIE_NAME) or None
+
+
+def current_principal(request: Request, x_user_id: str | None = Header(None), x_user_role: str | None = Header(None)) -> Principal:
     new_correlation_id()
-    return Principal(user_id=x_user_id[:64], role=role, display_name=x_user_id[:64])
+    token = _request_token(request)
+    if token:
+        try:
+            return auth.principal_from_token(token)
+        except AuthError as exc:
+            raise HTTPException(401, str(exc), headers={"WWW-Authenticate": "Bearer"}) from exc
+    if dev_auth_enabled():
+        try:
+            role = Role(x_user_role or "recruiter")
+        except ValueError as exc:
+            raise HTTPException(403, "Unknown role") from exc
+        uid = (x_user_id or f"dev-{role.value}")[:64]
+        return Principal(user_id=uid, role=role, display_name=uid)
+    raise HTTPException(401, "Please sign in.", headers={"WWW-Authenticate": "Bearer"})
 
 
 def tools(p: Principal = Depends(current_principal)) -> HRToolService:
@@ -70,14 +97,76 @@ class DeleteRequest(BaseModel):
     reason: str = Field(min_length=5, max_length=200)
 
 
+class LoginRequest(BaseModel):
+    email: str = Field(min_length=3, max_length=254)
+    password: str = Field(min_length=1, max_length=200)
+
+
+class ProfileUpdate(BaseModel):
+    name: str | None = Field(None, max_length=120)
+    email: str | None = Field(None, max_length=254)
+    phone: str | None = Field(None, max_length=30)
+    location: str | None = Field(None, max_length=80)
+    current_title: str | None = Field(None, max_length=120)
+    experience_years: float | None = Field(None, ge=0, le=60)
+    skills: list[str] | None = Field(None, max_length=60)
+    education: list[Any] | None = Field(None, max_length=20)
+    certifications: list[str] | None = Field(None, max_length=60)
+
+
 class JDText(BaseModel):
     jd_text: str = Field(min_length=1, max_length=8000)
     top_k: int = Field(5, ge=1, le=50)
 
 
+def _user_view(p: Principal) -> dict[str, Any]:
+    return {"user_id": p.user_id, "name": p.display_name or p.user_id, "email": p.user_id if "@" in p.user_id else None,
+            "role": p.role.value, "permissions": sorted(x.value for x in ROLE_PERMISSIONS[p.role])}
+
+
+@app.get("/api/auth/demo-accounts")
+def demo_accounts() -> dict[str, Any]:
+    """Public: the quick-login buttons on the sign-in page. Empty when HR_DEMO_ACCOUNTS=false."""
+    return {"accounts": auth.demo_accounts()}
+
+
+@app.post("/api/auth/login")
+def login(body: LoginRequest, request: Request, response: Response) -> dict[str, Any]:
+    new_correlation_id()
+    try:
+        user = auth.authenticate(body.email, body.password)
+    except AuthError as exc:
+        container.audit.record(body.email.strip().lower()[:254], "anonymous", "auth.login", "denied", {"reason": str(exc)})
+        raise HTTPException(exc.status, str(exc)) from exc
+    token, ttl = auth.issue_token(user)
+    secure = request.url.scheme == "https" or request.headers.get("x-forwarded-proto", "").lower() == "https"
+    response.set_cookie(COOKIE_NAME, token, max_age=ttl, httponly=True, secure=secure, samesite="strict", path="/")
+    container.audit.record(user.email, user.role.value, "auth.login", "ok", {})
+    return {"token": token, "token_type": "bearer", "expires_in": ttl, "user": _user_view(user.principal())}
+
+
+@app.post("/api/auth/logout")
+def logout(request: Request, response: Response) -> dict[str, str]:
+    token = _request_token(request)
+    if token:
+        try:
+            p = auth.principal_from_token(token)
+            container.audit.record(p.user_id, p.role.value, "auth.logout", "ok", {})
+        except AuthError:
+            pass
+        auth.revoke(token)
+    response.delete_cookie(COOKIE_NAME, path="/")
+    return {"status": "ok"}
+
+
+@app.get("/api/auth/me")
+def auth_me(p: Principal = Depends(current_principal)) -> dict[str, Any]:
+    return _user_view(p)
+
+
 @app.get("/api/me")
 def me(p: Principal = Depends(current_principal)) -> dict[str, Any]:
-    return {"user_id": p.user_id, "role": p.role.value, "permissions": sorted(x.value for x in ROLE_PERMISSIONS[p.role])}
+    return _user_view(p)
 
 
 @app.get("/api/dashboard")
@@ -108,6 +197,33 @@ def dashboard(svc: HRToolService = Depends(tools)) -> dict[str, Any]:
 @app.get("/api/candidates")
 def list_candidates(status: str | None = None, limit: int = 100, svc: HRToolService = Depends(tools)) -> dict[str, Any]:
     return svc.list_candidates(status=status, limit=limit)
+
+
+@app.get("/api/candidates/suggest")
+def suggest(q: str = "", limit: int = 8, svc: HRToolService = Depends(tools)) -> dict[str, Any]:
+    return svc.suggest_candidates(q=q, limit=limit)
+
+
+@app.get("/api/candidates/export")
+def export_excel(svc: HRToolService = Depends(tools)) -> Response:
+    res = svc.export_candidates()
+    if res.get("status") != "ok":
+        raise HTTPException(403 if res.get("status") == "denied" else 500, res.get("error", "export failed"))
+    stamp = datetime.now(timezone.utc).strftime("%Y%m%d-%H%M")
+    name = f"talentlens-candidates-{stamp}{'-masked' if res['masked'] else ''}.xlsx"
+    return Response(res["content"], media_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+                    headers={"Content-Disposition": f'attachment; filename="{name}"', "Cache-Control": "no-store",
+                             "X-Export-Masked": str(res["masked"]).lower()})
+
+
+@app.patch("/api/candidates/{candidate_id}")
+def edit_profile(candidate_id: str, body: ProfileUpdate, svc: HRToolService = Depends(tools)) -> dict[str, Any]:
+    return svc.update_candidate_profile(candidate_id=candidate_id, changes=body.model_dump(exclude_unset=True))
+
+
+@app.post("/api/ingest/sync")
+def sync_resumes(svc: HRToolService = Depends(tools)) -> dict[str, Any]:
+    return svc.sync_resume_source()
 
 
 @app.patch("/api/candidates/{candidate_id}/status")

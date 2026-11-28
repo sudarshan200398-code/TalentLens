@@ -1,10 +1,89 @@
 import { useEffect, useState } from "react";
-import { Award, Briefcase, FileText, GraduationCap, Loader2, Lock, Mail, MapPin, Phone, Trash2, X } from "lucide-react";
+import { Award, Briefcase, FileText, GraduationCap, Loader2, Lock, Mail, MapPin, Pencil, Phone, Plus, Save, Trash2, X } from "lucide-react";
 import { api, CandidateDetail, STATUSES } from "../lib/api";
 import { can, useRole } from "../lib/role";
 import { useAsync } from "../lib/useAsync";
 import { Avatar, Bar, Chip, ErrorNote, RiskFlags, Spinner, StatusBadge } from "./ui";
 import { useToast } from "./Toast";
+
+type Edu = { degree: string; field?: string; institution?: string; year?: number | string };
+interface Draft { name: string; current_title: string; email: string; phone: string; location: string; experience_years: string; skills: string; certifications: string; education: Edu[] }
+
+const toDraft = (c: CandidateDetail): Draft => ({
+  name: c.full_name, current_title: c.current_title || "", email: c.email || "", phone: c.phone || "", location: c.location || "",
+  experience_years: String(c.total_experience_years), skills: c.skills.join(", "), certifications: c.certifications.join(", "),
+  education: c.education.map((e) => ({ degree: e.degree, field: e.field || "", institution: e.institution || "", year: e.year ?? "" })),
+});
+const splitList = (v: string) => v.split(/[,;\n]/).map((x) => x.trim()).filter(Boolean);
+
+function Field({ label, children, wide }: { label: string; children: React.ReactNode; wide?: boolean }) {
+  return <label className={wide ? "block sm:col-span-2" : "block"}><span className="label">{label}</span><div className="mt-1">{children}</div></label>;
+}
+
+function EditProfile({ c, onCancel, onSaved }: { c: CandidateDetail; onCancel: () => void; onSaved: () => void }) {
+  const toast = useToast();
+  const [d, setD] = useState<Draft>(() => toDraft(c));
+  const [busy, setBusy] = useState(false);
+  const [err, setErr] = useState<string | null>(null);
+  const set = (k: keyof Draft) => (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) => setD({ ...d, [k]: e.target.value });
+  const setEdu = (i: number, k: keyof Edu, v: string) => setD({ ...d, education: d.education.map((e, j) => (j === i ? { ...e, [k]: v } : e)) });
+
+  const save = async () => {
+    setBusy(true); setErr(null);
+    const years = Number(d.experience_years);
+    if (Number.isNaN(years) || years < 0 || years > 60) { setErr("Experience must be a number of years between 0 and 60."); setBusy(false); return; }
+    const body = {
+      name: d.name, current_title: d.current_title || null, email: d.email || null, phone: d.phone || null, location: d.location || null,
+      experience_years: years, skills: splitList(d.skills), certifications: splitList(d.certifications),
+      education: d.education.filter((e) => e.degree.trim()).map((e) => ({ degree: e.degree, field: e.field || null, institution: e.institution || null, year: e.year === "" ? null : Number(e.year) })),
+    };
+    try {
+      const r = await api.send<{ status: string; error?: string; changed_fields?: string[] }>(`/api/candidates/${c.candidate_id}`, "PATCH", body);
+      if (r.status === "ok") {
+        toast(r.changed_fields?.length ? `Saved ${r.changed_fields.length} change(s) to the tracker` : "No changes to save", r.changed_fields?.length ? "success" : "info");
+        onSaved();
+      } else setErr(r.error || "Could not save");
+    } catch (e) { setErr((e as Error).message); } finally { setBusy(false); }
+  };
+
+  return (
+    <div className="mt-6 space-y-4 rounded-2xl border border-brand-200 bg-brand-50/40 p-4 dark:border-brand-500/30 dark:bg-brand-500/5">
+      <div className="flex items-center justify-between"><div className="font-semibold">Edit profile</div><span className="text-xs text-slate-500">Fixes are saved to Excel and the audit log</span></div>
+      <div className="grid gap-3 sm:grid-cols-2">
+        <Field label="Full name"><input className="input" value={d.name} onChange={set("name")} required /></Field>
+        <Field label="Current title"><input className="input" value={d.current_title} onChange={set("current_title")} /></Field>
+        <Field label="Email"><input className="input" type="email" value={d.email} onChange={set("email")} /></Field>
+        <Field label="Phone"><input className="input" value={d.phone} onChange={set("phone")} /></Field>
+        <Field label="Location"><input className="input" value={d.location} onChange={set("location")} /></Field>
+        <Field label="Experience (years)"><input className="input" type="number" min={0} max={60} step={0.5} value={d.experience_years} onChange={set("experience_years")} /></Field>
+        <Field label="Skills (comma separated)" wide><textarea className="input min-h-[72px]" value={d.skills} onChange={set("skills")} /></Field>
+        <Field label="Certifications (comma separated)" wide><input className="input" value={d.certifications} onChange={set("certifications")} /></Field>
+      </div>
+      <div>
+        <div className="label mb-1.5">Education</div>
+        <div className="space-y-2">
+          {d.education.map((e, i) => (
+            <div key={i} className="grid grid-cols-2 gap-2 rounded-xl bg-white p-2 dark:bg-slate-900">
+              <input className="input !py-2" placeholder="Degree" value={e.degree} onChange={(ev) => setEdu(i, "degree", ev.target.value)} aria-label="Degree" />
+              <input className="input !py-2" placeholder="Field" value={e.field || ""} onChange={(ev) => setEdu(i, "field", ev.target.value)} aria-label="Field" />
+              <input className="input !py-2" placeholder="Institution" value={e.institution || ""} onChange={(ev) => setEdu(i, "institution", ev.target.value)} aria-label="Institution" />
+              <div className="flex gap-2">
+                <input className="input !py-2" placeholder="Year" inputMode="numeric" value={String(e.year ?? "")} onChange={(ev) => setEdu(i, "year", ev.target.value)} aria-label="Year" />
+                <button type="button" className="btn-ghost shrink-0 !p-2 text-rose-600" onClick={() => setD({ ...d, education: d.education.filter((_, j) => j !== i) })} aria-label="Remove education"><Trash2 className="h-4 w-4" /></button>
+              </div>
+            </div>
+          ))}
+          <button type="button" className="btn-ghost !px-2 !py-1 text-xs" onClick={() => setD({ ...d, education: [...d.education, { degree: "", field: "", institution: "", year: "" }] })}><Plus className="h-3.5 w-3.5" />Add education</button>
+        </div>
+      </div>
+      {err && <ErrorNote message={err} />}
+      <div className="flex gap-2">
+        <button className="btn-primary" disabled={busy || !d.name.trim()} onClick={save}>{busy ? <Loader2 className="h-4 w-4 animate-spin" /> : <Save className="h-4 w-4" />}Save changes</button>
+        <button className="btn-outline" onClick={onCancel} disabled={busy}>Cancel</button>
+      </div>
+    </div>
+  );
+}
 
 export default function CandidateDrawer({ id, onClose, onChanged }: { id: string; onClose: () => void; onChanged: () => void }) {
   const { role } = useRole();
@@ -13,6 +92,8 @@ export default function CandidateDrawer({ id, onClose, onChanged }: { id: string
   const [saving, setSaving] = useState(false);
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [reason, setReason] = useState("");
+  const [editing, setEditing] = useState(false);
+  useEffect(() => setEditing(false), [id]);
 
   useEffect(() => { const k = (e: KeyboardEvent) => e.key === "Escape" && onClose(); window.addEventListener("keydown", k); return () => window.removeEventListener("keydown", k); }, [onClose]);
 
@@ -49,7 +130,9 @@ export default function CandidateDrawer({ id, onClose, onChanged }: { id: string
                   <div className="text-sm text-slate-500">{c.current_title}</div>
                   <div className="mt-2 flex flex-wrap items-center gap-2"><StatusBadge status={c.status} /><span className="text-xs text-slate-400">{c.candidate_id} · v{c.version}</span></div>
                 </div>
+                {can.write(role) && !editing && <button className="btn-outline shrink-0 !px-3 !py-1.5" onClick={() => setEditing(true)}><Pencil className="h-4 w-4" />Edit profile</button>}
               </div>
+              {editing && <EditProfile c={c} onCancel={() => setEditing(false)} onSaved={() => { setEditing(false); reload(); onChanged(); }} />}
               {c.risk_flags.length > 0 && <div className="mt-4 rounded-xl bg-amber-50 p-3 text-sm text-amber-800 dark:bg-amber-500/10 dark:text-amber-200"><RiskFlags flags={c.risk_flags} /><p className="mt-2 text-xs">Review this resume manually before progressing the candidate.</p></div>}
 
               <div className="mt-5 grid gap-2 text-sm sm:grid-cols-2">

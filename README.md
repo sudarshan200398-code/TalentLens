@@ -35,8 +35,8 @@ hr-agent approvals approve APR-XXXXXXXX --as hr-admin-01
 hr-agent chat --role recruiter               # interactive; tools run as MCP servers
 hr-agent audit verify
 
-hr-agent serve                               # http://127.0.0.1:8000 : web app
-pytest                                       # 229 tests
+hr-agent serve                               # http://127.0.0.1:8000 : web app (add --host 0.0.0.0 on a server)
+pytest                                       # 252 tests
 python eval/run_eval.py                      # metrics + quality gates
 ```
 
@@ -67,7 +67,35 @@ A React + TypeScript + Tailwind single-page app (`frontend/`) served by the Fast
 | Approvals | HR admins approve or reject deletions and bulk changes |
 | Activity | Teams notification history and the audit log with chain verification |
 
-The role switcher in the top bar (Recruiter, Hiring manager, Viewer, HR admin) uses dev header auth, so you can see RBAC and PII masking change live. Light and dark themes and mobile layouts are supported.
+### Signing in
+
+The web app opens on a sign-in page. Use an email and password, or one of the four one-click demo accounts:
+
+| Account | Password | Role |
+|---|---|---|
+| `admin@talentlens.local` | `Admin@123` | HR admin |
+| `recruiter@talentlens.local` | `Recruiter@123` | Recruiter |
+| `manager@talentlens.local` | `Manager@123` | Hiring manager (contacts masked) |
+| `viewer@talentlens.local` | `Viewer@123` | Viewer (read-only, contacts masked) |
+
+Sign-in returns a signed JWT (HS256), set as an HttpOnly, SameSite=Strict cookie and also returned for `Authorization: Bearer` use. Logout revokes the token, and five failed attempts lock an email for five minutes. Set `HR_JWT_SECRET` in production (otherwise a random secret is kept in `data/runtime/`) and `HR_DEMO_ACCOUNTS=false` to turn the demo accounts off. `HR_DEV_AUTH=true` still accepts `X-User-Id` / `X-User-Role` headers without a token, for tests and scripts only; it is off by default.
+
+### Other features
+
+* **Search by name, ID or email:** the Candidates search bar finds people by name (case-insensitive substring, plus RapidFuzz `partial_ratio >= 75` for typos such as "Isita Sharma"), candidate ID or email, alongside the plain-English filters. A live autocomplete shows matches after 2 characters. Roles without contact access cannot search by email.
+* **Export Excel (.xlsx):** on the Dashboard and Candidates pages. Recruiters and admins download the live tracker; hiring managers and viewers get a copy with email and phone masked and LinkedIn removed.
+* **Edit profile:** recruiters and admins can fix misparsed fields in the profile drawer. Changes are validated, saved to Excel (version +1, ChangeLog row) and written to the audit log (field names only).
+* **Sync from SharePoint / OneDrive:** on the Upload page. With `HR_REPOSITORY=graph` it pulls new PDF and DOCX files from `GRAPH_RESUME_FOLDER`; offline it reads `data/sharepoint_inbox/` (created on first use). Already-synced files are skipped.
+
+| Endpoint | Who | Purpose |
+|---|---|---|
+| `POST /api/auth/login`, `POST /api/auth/logout`, `GET /api/auth/me` | anyone / signed in | Sign-in |
+| `GET /api/candidates/suggest?q=` | all roles | Autocomplete |
+| `GET /api/candidates/export` | all roles (masked for HM / viewer) | Excel download |
+| `PATCH /api/candidates/{id}` | recruiter, HR admin | Edit profile |
+| `POST /api/ingest/sync` | recruiter, HR admin | SharePoint / OneDrive sync |
+
+Light and dark themes and mobile layouts are supported.
 
 ```bash
 hr-agent serve                    # serves the prebuilt UI at http://127.0.0.1:8000
@@ -75,7 +103,9 @@ cd frontend && npm install && npm run dev   # hot-reload UI on :5173, proxies /a
 npm run build                     # rebuild frontend/dist after UI changes
 ```
 
+![Sign in](docs/screenshots/login.png)
 ![Dashboard](docs/screenshots/dashboard.png)
+![Name autocomplete](docs/screenshots/autocomplete.png)
 ![Job matching](docs/screenshots/matching.png)
 
 ## Using Groq for demos and testing
@@ -96,7 +126,7 @@ Restart `hr-agent serve`. The HR assistant and the eval's LLM judge then use Gro
 2. Create `Tracker.xlsx` with a table named `Candidates` whose headers are `repository.base.COLUMNS`.
 3. Set `HR_REPOSITORY=graph`, `GRAPH_*`, and `HR_NOTIFIER=webhook` with a Teams Workflows webhook URL.
 4. Set `HR_LLM_PROVIDER=azure_openai` with `AZURE_OPENAI_ENDPOINT` and `AZURE_OPENAI_DEPLOYMENT`. With no key it uses Entra ID.
-5. Map Entra app roles `hr_admin`, `recruiter`, `hiring_manager`, `viewer` to groups. Set `HR_DEV_AUTH=false` and validate tokens in front of the API.
+5. Map Entra app roles `hr_admin`, `recruiter`, `hiring_manager`, `viewer` to groups. Keep `HR_DEV_AUTH=false`, set `HR_JWT_SECRET` and `HR_DEMO_ACCOUNTS=false`, and validate Entra tokens in front of the API.
 
 ## How the code fits together
 

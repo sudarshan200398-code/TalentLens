@@ -1,6 +1,6 @@
 import { FormEvent, useEffect, useRef, useState } from "react";
 import { Bot, Send, ShieldCheck, Sparkles } from "lucide-react";
-import { api, ROLES } from "../lib/api";
+import { api, ROLE_LABELS } from "../lib/api";
 import { useRole } from "../lib/role";
 import { Markdown, cx } from "../components/ui";
 
@@ -34,7 +34,7 @@ export default function Assistant() {
     } catch (e) { setMsgs((m) => [...m, { from: "bot", text: `Sorry, something went wrong: ${(e as Error).message}` }]); } finally { setBusy(false); }
   };
   const submit = (e: FormEvent) => { e.preventDefault(); send(text); };
-  const roleLabel = ROLES.find((r) => r.value === role)?.label;
+  const roleLabel = ROLE_LABELS[role];
 
   return (
     <div className="flex h-[calc(100vh-8rem)] flex-col lg:h-[calc(100vh-7rem)]">

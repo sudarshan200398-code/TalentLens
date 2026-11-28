@@ -4,6 +4,7 @@ import { api, Dashboard as D, STATUSES } from "../lib/api";
 import { useRole } from "../lib/role";
 import { useAsync } from "../lib/useAsync";
 import { Avatar, Bar, Empty, ErrorNote, PageHeader, Spinner, StatusBadge, cx } from "../components/ui";
+import { ExportButton } from "./Candidates";
 
 const STATUS_COLORS: Record<string, string> = {
   New: "bg-sky-400", Screening: "bg-amber-400", Shortlisted: "bg-brand-500", Interview: "bg-violet-500",
@@ -38,7 +39,7 @@ export default function Dashboard() {
 
   return (
     <>
-      <PageHeader title="Recruitment overview" subtitle="Live view of the candidate repository in the Excel tracker." />
+      <PageHeader title="Recruitment overview" subtitle="Live view of the candidate repository in the Excel tracker." actions={<ExportButton />} />
       <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
         <Kpi icon={Users} label="Candidates" value={data.total_candidates} tone="bg-brand-50 text-brand-600 dark:bg-brand-500/15 dark:text-brand-200" to="/candidates" />
         <Kpi icon={Briefcase} label="Open job descriptions" value={data.jobs} tone="bg-violet-50 text-violet-600 dark:bg-violet-500/15 dark:text-violet-300" to="/matching" />

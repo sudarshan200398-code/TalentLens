@@ -57,6 +57,14 @@ TOOL_PERMISSIONS: dict[str, Permission] = {
     "send_teams_notification": Permission.NOTIFY_SEND,
 }
 
+# Web-app actions that are never offered to the language model, guarded the same way (default deny).
+APP_ACTION_PERMISSIONS: dict[str, Permission] = {
+    "suggest_candidates": Permission.CANDIDATE_READ,
+    "export_candidates": Permission.CANDIDATE_READ,
+    "update_candidate_profile": Permission.CANDIDATE_WRITE,
+    "sync_resume_source": Permission.RESUME_INGEST,
+}
+
 # Critical tools: executed only after a human with approval:decide approves.
 APPROVAL_REQUIRED_TOOLS = {"delete_candidate", "send_teams_notification_bulk"}
 BULK_STATUS_THRESHOLD = 5  # update_candidate_status on more ids than this needs approval
@@ -82,7 +90,7 @@ class AuthorizationError(PermissionError):
 
 
 def authorize_tool(principal: Principal, tool_name: str) -> None:
-    required = TOOL_PERMISSIONS.get(tool_name)
+    required = TOOL_PERMISSIONS.get(tool_name) or APP_ACTION_PERMISSIONS.get(tool_name)
     if required is None:
         raise AuthorizationError(f"Tool '{tool_name}' is not on the allow-list")
     if not principal.has(required):

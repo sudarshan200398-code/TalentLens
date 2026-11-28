@@ -1,47 +1,62 @@
 export type Role = "recruiter" | "hiring_manager" | "viewer" | "hr_admin";
 
-export const ROLES: { value: Role; label: string; hint: string }[] = [
-  { value: "recruiter", label: "Recruiter", hint: "Full candidate access" },
-  { value: "hiring_manager", label: "Hiring manager", hint: "Matching, masked contacts" },
-  { value: "viewer", label: "Viewer", hint: "Read-only" },
-  { value: "hr_admin", label: "HR admin", hint: "Approvals and audit" },
-];
+export const ROLE_LABELS: Record<Role, string> = {
+  hr_admin: "HR admin", recruiter: "Recruiter", hiring_manager: "Hiring manager", viewer: "Viewer",
+};
 
-let currentRole: Role = (localStorageGet("hr.role") as Role) || "recruiter";
+export interface User { user_id: string; name: string; email?: string | null; role: Role; permissions: string[] }
+export interface DemoAccount { email: string; password: string; role: Role; label: string; name: string }
 
-function localStorageGet(k: string): string | null {
-  try { return window.localStorage.getItem(k); } catch { return null; }
-}
-export function setApiRole(role: Role) {
-  currentRole = role;
-  try { window.localStorage.setItem("hr.role", role); } catch { /* storage unavailable */ }
-}
-export function getApiRole(): Role { return currentRole; }
+// The session lives in an HttpOnly cookie set by /api/auth/login, so requests only need same-origin credentials.
+// A 401 from any call means the session ended: the app listens for this event and shows the sign-in page.
+export const AUTH_EXPIRED = "talentlens:auth-expired";
 
-function headers(extra?: Record<string, string>) {
-  return { "X-User-Id": `demo-${currentRole}`, "X-User-Role": currentRole, ...extra };
+export class ApiError extends Error {
+  status: number;
+  constructor(message: string, status: number) { super(message); this.status = status; }
 }
 
-export class ApiError extends Error {}
-
-async function handle<T>(r: Response): Promise<T> {
+async function handle<T>(r: Response, notifyExpiry = true): Promise<T> {
   if (!r.ok) {
     let msg = `${r.status} ${r.statusText}`;
     try { const j = await r.json(); msg = j.detail?.[0]?.msg || j.detail || msg; } catch { /* not json */ }
-    throw new ApiError(String(msg));
+    if (r.status === 401 && notifyExpiry) window.dispatchEvent(new Event(AUTH_EXPIRED));
+    throw new ApiError(String(msg), r.status);
   }
   return r.json();
 }
 
+const opts: RequestInit = { credentials: "same-origin" };
+
 export const api = {
-  get: <T,>(path: string) => fetch(path, { headers: headers() }).then((r) => handle<T>(r)),
+  get: <T,>(path: string) => fetch(path, opts).then((r) => handle<T>(r)),
   send: <T,>(path: string, method: string, body?: unknown) =>
-    fetch(path, { method, headers: headers({ "Content-Type": "application/json" }), body: body ? JSON.stringify(body) : undefined }).then((r) => handle<T>(r)),
+    fetch(path, { ...opts, method, headers: { "Content-Type": "application/json" }, body: body ? JSON.stringify(body) : undefined }).then((r) => handle<T>(r)),
   upload: <T,>(path: string, files: File[]) => {
     const fd = new FormData();
     files.forEach((f) => fd.append("files", f));
-    return fetch(path, { method: "POST", headers: headers(), body: fd }).then((r) => handle<T>(r));
+    return fetch(path, { ...opts, method: "POST", body: fd }).then((r) => handle<T>(r));
   },
+  /** Download a file the API streams (e.g. the Excel export) and hand it to the browser. */
+  download: async (path: string, fallbackName: string) => {
+    const r = await fetch(path, opts);
+    if (!r.ok) await handle(r);
+    const name = /filename="([^"]+)"/.exec(r.headers.get("content-disposition") || "")?.[1] || fallbackName;
+    const url = URL.createObjectURL(await r.blob());
+    const a = document.createElement("a");
+    a.href = url; a.download = name; document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 2000);
+    return { name, masked: r.headers.get("x-export-masked") === "true" };
+  },
+};
+
+export const authApi = {
+  me: () => fetch("/api/auth/me", opts).then((r) => handle<User>(r, false)),
+  login: (email: string, password: string) =>
+    fetch("/api/auth/login", { ...opts, method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ email, password }) })
+      .then((r) => handle<{ user: User; expires_in: number }>(r, false)),
+  logout: () => fetch("/api/auth/logout", { ...opts, method: "POST" }).then(() => undefined),
+  demoAccounts: () => fetch("/api/auth/demo-accounts", opts).then((r) => handle<{ accounts: DemoAccount[] }>(r, false)),
 };
 
 export interface CandidateSummary {
@@ -60,7 +75,13 @@ export interface MatchResult {
   breakdown: Record<"skills" | "experience" | "education" | "location" | "certifications" | "semantic", number>;
 }
 export interface Job { jd_id: string; title: string; location?: string; min_experience_years: number; required_skills: string[] }
-export interface IngestResult { file_name: string; outcome?: string; status: string; candidate_id?: string; full_name?: string; duplicate_of?: string; match_reason?: string; warnings?: string[]; error?: string }
+export interface Suggestion { candidate_id: string; name: string; current_role?: string | null; stage: string; location?: string | null; score: number }
+export interface SyncResponse {
+  status: string; error?: string; source?: string; source_label?: string;
+  summary?: Record<"added" | "updated" | "duplicate_merged" | "possible_duplicate" | "rejected" | "flagged" | "skipped", number>;
+  results?: IngestResult[];
+}
+export interface IngestResult { file_name: string; outcome?: string; status: string; candidate_id?: string; full_name?: string; duplicate_of?: string; match_reason?: string; warnings?: string[]; error?: string; profile?: { risk_flags?: string[] } }
 export interface Approval { approval_id: string; tool_name: string; arguments: Record<string, unknown>; requested_by: string; requested_role: string; reason: string; status: string; created_at: string }
 export interface EventItem { event_type: string; title: string; facts: Record<string, string>; severity: string; ts: string }
 export interface Dashboard {

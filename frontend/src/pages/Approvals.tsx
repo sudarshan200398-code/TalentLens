@@ -6,7 +6,7 @@ import { Chip, Empty, ErrorNote, PageHeader, Spinner } from "../components/ui";
 import { useToast } from "../components/Toast";
 
 export default function Approvals() {
-  const { role, setRole } = useRole();
+  const { role } = useRole();
   const toast = useToast();
   const { data, loading, error, reload } = useAsync(() => can.approve(role) ? api.get<Approval[]>("/api/approvals") : Promise.resolve([]), [role]);
 
@@ -21,7 +21,7 @@ export default function Approvals() {
     <>
       <PageHeader title="Approvals" subtitle="Deletions and bulk stage changes wait here until an HR admin approves them. Requesters can't approve their own requests." />
       {!can.approve(role) ? (
-        <div className="card"><Empty icon={<ShieldCheck className="h-6 w-6" />} title="Only HR admins can decide approvals" text="Your requests are queued here for an HR admin." action={<button className="btn-outline" onClick={() => setRole("hr_admin")}>Switch to HR admin</button>} /></div>
+        <div className="card"><Empty icon={<ShieldCheck className="h-6 w-6" />} title="Only HR admins can decide approvals" text="Your requests are queued here for an HR admin. Sign in as an HR admin to decide them." /></div>
       ) : loading ? <Spinner /> : error ? <ErrorNote message={error} /> : !data?.length ? (
         <div className="card"><Empty icon={<ShieldCheck className="h-6 w-6" />} title="Nothing waiting" text="All requests have been decided." /></div>
       ) : (

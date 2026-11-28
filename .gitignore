@@ -8,3 +8,4 @@ data/tracker/*.xlsx
 data/tracker/*.lock
 eval/reports/human_review.csv
 frontend/node_modules/
+data/sharepoint_inbox/

@@ -1,7 +1,7 @@
 import { DragEvent, useRef, useState } from "react";
 import { Link } from "react-router-dom";
-import { CheckCircle2, Copy, FileText, Loader2, Lock, ShieldAlert, UploadCloud, X, XCircle } from "lucide-react";
-import { api, IngestResult } from "../lib/api";
+import { CheckCircle2, Cloud, Copy, FileText, Loader2, Lock, RefreshCw, ShieldAlert, UploadCloud, X, XCircle } from "lucide-react";
+import { api, IngestResult, SyncResponse } from "../lib/api";
 import { can, useRole } from "../lib/role";
 import { Chip, Empty, PageHeader, cx } from "../components/ui";
 import { useToast } from "../components/Toast";
@@ -24,6 +24,8 @@ export default function Upload() {
   const [busy, setBusy] = useState(false);
   const [results, setResults] = useState<IngestResult[]>([]);
   const input = useRef<HTMLInputElement>(null);
+  const [syncing, setSyncing] = useState(false);
+  const [sync, setSync] = useState<SyncResponse | null>(null);
 
   const add = (list: FileList | null) => {
     if (!list) return;
@@ -44,8 +46,20 @@ export default function Upload() {
     } catch (e) { toast(String((e as Error).message), "error"); } finally { setBusy(false); }
   };
 
+  const runSync = async () => {
+    setSyncing(true);
+    try {
+      const r = await api.send<SyncResponse>("/api/ingest/sync", "POST");
+      setSync(r);
+      if (r.status !== "ok") { toast(r.error || "Sync failed", "error"); return; }
+      setResults(r.results || []);
+      const n = r.results?.length || 0;
+      toast(n ? `Synced ${n} new file(s) from ${r.source === "sharepoint" ? "SharePoint / OneDrive" : "the inbox folder"}` : "No new resumes to sync", n ? "success" : "info");
+    } catch (e) { toast((e as Error).message, "error"); } finally { setSyncing(false); }
+  };
+
   if (!can.upload(role)) {
-    return <><PageHeader title="Upload resumes" /><div className="card"><Empty icon={<Lock className="h-6 w-6" />} title="Uploading needs recruiter access" text="Switch to the Recruiter or HR admin role in the top bar to add resumes." /></div></>;
+    return <><PageHeader title="Upload resumes" /><div className="card"><Empty icon={<Lock className="h-6 w-6" />} title="Uploading needs recruiter access" text="Sign in as a recruiter or HR admin to add resumes." /></div></>;
   }
 
   return (
@@ -80,6 +94,26 @@ export default function Upload() {
         </div>
         <div className="space-y-4 lg:col-span-2">
           <div className="card p-5">
+            <div className="flex items-start gap-3">
+              <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-sky-50 text-sky-600 dark:bg-sky-500/15 dark:text-sky-300"><Cloud className="h-5 w-5" /></div>
+              <div className="min-w-0"><h3 className="font-semibold">Sync from SharePoint / OneDrive</h3>
+                <p className="mt-0.5 text-sm text-slate-500 dark:text-slate-400">Pull new resumes from the recruitment folder. Files already synced are skipped.</p></div>
+            </div>
+            <button className="btn-primary mt-4 w-full" onClick={runSync} disabled={syncing}>{syncing ? <><Loader2 className="h-4 w-4 animate-spin" />Syncing…</> : <><RefreshCw className="h-4 w-4" />Sync from SharePoint / OneDrive</>}</button>
+            {sync?.status === "ok" && sync.summary && (
+              <div className="mt-4 space-y-2">
+                <div className="flex flex-wrap gap-1.5">
+                  <Chip tone="green">{sync.summary.added} added</Chip>
+                  <Chip tone="brand">{sync.summary.duplicate_merged + sync.summary.updated} merged</Chip>
+                  <Chip tone="amber">{sync.summary.flagged} flagged</Chip>
+                  <Chip tone="red">{sync.summary.rejected} rejected</Chip>
+                  <Chip>{sync.summary.skipped} already synced</Chip>
+                </div>
+                <p className="break-words text-xs text-slate-500">Source: {sync.source_label}</p>
+              </div>
+            )}
+          </div>
+          <div className="card p-5">
             <h3 className="font-semibold">What happens on upload</h3>
             <ol className="mt-3 space-y-2.5 text-sm text-slate-600 dark:text-slate-300">
               {["File validated (type, magic bytes, size, macros)", "Text extracted, hidden text separated", "Scanned for prompt-injection attempts", "Profile extracted: contact, skills, experience, education", "Duplicates checked by email and phone", "Saved to the Excel tracker, Teams notified"].map((s, i) => (
@@ -106,7 +140,7 @@ export default function Upload() {
                     </div>
                   </div>
                   <div className="flex flex-wrap items-center gap-2">
-                    {r.warnings?.filter((w) => w.startsWith("prompt_injection") || w.includes("hidden")).length ? <Chip tone="amber">Flagged for review</Chip> : null}
+                    {r.warnings?.filter((w) => w.startsWith("prompt_injection") || w.includes("hidden")).length || r.profile?.risk_flags?.some((f) => f === "prompt_injection" || f === "hidden_text") ? <Chip tone="amber">Flagged for review</Chip> : null}
                     <Chip tone={o.tone}>{o.label}</Chip>
                     {r.candidate_id && <Link className="text-sm font-medium text-brand-600 hover:underline" to={`/candidates/${r.candidate_id}`}>Open</Link>}
                   </div>

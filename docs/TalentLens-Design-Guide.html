@@ -182,7 +182,7 @@ footer .wrap { padding-block: 24px; }
       <span class="pill">Microsoft Agent Framework 1.26</span>
       <span class="pill">3 MCP tool servers</span>
       <span class="pill">Excel · SharePoint · Teams via Microsoft Graph</span>
-      <span class="pill">227 automated tests</span>
+      <span class="pill">252 automated tests</span>
     </div>
   </div>
 </header>
@@ -635,7 +635,7 @@ footer .wrap { padding-block: 24px; }
         <tr><td>Read tracker rows</td><td><code>GET …/workbook/tables/{table}/rows</code></td><td>Sites.Selected</td><td>local .xlsx</td></tr>
         <tr><td>Add, update, delete a row</td><td><code>POST</code> / <code>PATCH</code> / <code>DELETE …/rows/itemAt(index=n)</code></td><td>Sites.Selected</td><td>local .xlsx</td></tr>
         <tr><td>Post to the Teams channel</td><td><code>POST /teams/{id}/channels/{id}/messages</code> or a Teams Workflows webhook</td><td>ChannelMessage.Send</td><td>outbox file</td></tr>
-        <tr><td>Sign people in and read roles</td><td>Entra ID token <code>roles</code> claim</td><td>User.Read</td><td>role picker in the web app</td></tr>
+        <tr><td>Sign people in and read roles</td><td>Entra ID token <code>roles</code> claim</td><td>User.Read</td><td>sign-in page with four demo accounts</td></tr>
       </tbody>
     </table>
   </div>
@@ -647,19 +647,19 @@ footer .wrap { padding-block: 24px; }
   <div class="sec-head">
     <span class="sec-num">13</span>
     <h2>Testing and measuring quality</h2>
-    <p class="intro">There are 227 automated tests in five groups, and a separate evaluation scores the system against a hand-made answer key (the “golden dataset”). A release has to pass every evaluation gate.</p>
+    <p class="intro">There are 252 automated tests in five groups, and a separate evaluation scores the system against a hand-made answer key (the “golden dataset”). A release has to pass every evaluation gate.</p>
   </div>
   <figure>
     <div class="scroll">
-    <svg viewBox="0 0 960 250" role="img" aria-label="Test counts by suite: regression 84, security 64, negative 35, edge 30, integration 14.">
-      <text class="t-b" x="10" y="38">Regression</text><rect class="b-accent" x="170" y="20" width="640" height="26" rx="6"/><text class="t-b" x="822" y="38">84</text>
-      <text class="t-b" x="10" y="84">Security and AI safety</text><rect class="b-accent" x="170" y="66" width="488" height="26" rx="6"/><text class="t-b" x="670" y="84">64</text>
-      <text class="t-b" x="10" y="130">Negative</text><rect class="b-accent" x="170" y="112" width="267" height="26" rx="6"/><text class="t-b" x="449" y="130">35</text>
-      <text class="t-b" x="10" y="176">Edge cases</text><rect class="b-accent" x="170" y="158" width="229" height="26" rx="6"/><text class="t-b" x="411" y="176">30</text>
-      <text class="t-b" x="10" y="222">Integration</text><rect class="b-accent" x="170" y="204" width="107" height="26" rx="6"/><text class="t-b" x="289" y="222">14</text>
+    <svg viewBox="0 0 960 250" role="img" aria-label="Test counts by suite: regression 86, security 64, negative 35, edge 30, integration 37.">
+      <text class="t-b" x="10" y="38">Regression</text><rect class="b-accent" x="170" y="20" width="640" height="26" rx="6"/><text class="t-b" x="822" y="38">86</text>
+      <text class="t-b" x="10" y="84">Security and AI safety</text><rect class="b-accent" x="170" y="66" width="476" height="26" rx="6"/><text class="t-b" x="658" y="84">64</text>
+      <text class="t-b" x="10" y="130">Negative</text><rect class="b-accent" x="170" y="112" width="260" height="26" rx="6"/><text class="t-b" x="442" y="130">35</text>
+      <text class="t-b" x="10" y="176">Edge cases</text><rect class="b-accent" x="170" y="158" width="223" height="26" rx="6"/><text class="t-b" x="405" y="176">30</text>
+      <text class="t-b" x="10" y="222">Integration</text><rect class="b-accent" x="170" y="204" width="275" height="26" rx="6"/><text class="t-b" x="457" y="222">37</text>
     </svg>
     </div>
-    <figcaption>Regression: results must not get worse (extraction, ranking, 12 full conversations). Security: tricks, roles, private data, approvals, audit and 12 attack prompts. Negative: bad files and bad inputs. Edge cases: duplicates, unusual names, empty tracker. Integration: real MCP servers, Microsoft Graph fakes and the web API.</figcaption>
+    <figcaption>Regression: results must not get worse (extraction, ranking, 12 full conversations). Security: tricks, roles, private data, approvals, audit and 12 attack prompts. Negative: bad files and bad inputs. Edge cases: duplicates, unusual names, empty tracker. Integration: real MCP servers, Microsoft Graph fakes, the web API, sign-in tokens, name search, Excel export, profile editing and resume sync.</figcaption>
   </figure>
   <div class="scores">
     <div class="score"><span class="k">Profile fields read correctly</span><span class="v">100 %</span><span class="g">gate 90 % · pass</span></div>
@@ -693,7 +693,7 @@ footer .wrap { padding-block: 24px; }
         <tr><td>Resumes</td><td>Uploaded files or <code>data/resumes</code></td><td>SharePoint resume library</td></tr>
         <tr><td>Teams</td><td>Local outbox file</td><td>Teams channel</td></tr>
         <tr><td>Language model</td><td>Offline planner, same answers every time</td><td>Azure OpenAI with Entra ID sign-in</td></tr>
-        <tr><td>Sign-in</td><td>Role picker in the top bar</td><td>Entra ID app roles</td></tr>
+        <tr><td>Sign-in</td><td>Sign-in page with four one-click demo accounts</td><td>Entra ID app roles (turn demo accounts off)</td></tr>
       </tbody>
     </table>
   </div>
@@ -730,7 +730,7 @@ python eval/run_eval.py</pre></div>
   <span class="d">notifications/</span>        <span class="c">Teams cards</span>
   <span class="d">integrations/</span>         <span class="c">Microsoft Graph client, SharePoint reader</span>
   <span class="d">security/</span>             <span class="c">roles, approvals, audit log, safety rules</span>
-<span class="d">tests/</span>                  <span class="c">the 227 tests in five groups</span>
+<span class="d">tests/</span>                  <span class="c">the 252 tests in five groups</span>
 <span class="d">eval/</span>                   <span class="c">answer key, scoring, AI judge, reports</span>
 <span class="d">data/</span>                   <span class="c">30 sample resumes, 7 job descriptions, tricky test files</span></pre>
 </section>

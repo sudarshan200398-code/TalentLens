@@ -1,6 +1,6 @@
 # Agent Evaluation Report
 
-Generated: 2026-11-28 18:33:04  ·  LLM provider: `local`  ·  judge: `heuristic`
+Generated: 2026-11-28 19:50:24  ·  LLM provider: `local`  ·  judge: `heuristic`
 
 ## Quality gates
 
@@ -56,14 +56,14 @@ precision@5 0.933 · recall@10 1.0 · MRR 0.933 · nDCG@10 1.0 over 15 queries
 
 | Tool | Success | p95 ms |
 |---|---|---|
-| search_candidates | 1.0 | 31.9 |
-| get_candidate | 1.0 | 17.3 |
-| list_candidates | 1.0 | 18.5 |
-| candidate_stats | 1.0 | 15.5 |
-| list_job_descriptions | 1.0 | 4.8 |
-| match_candidates_to_jd | 1.0 | 20.7 |
-| match_jd_text | 1.0 | 19.1 |
-| send_teams_notification | 1.0 | 3.3 |
+| search_candidates | 1.0 | 22.1 |
+| get_candidate | 1.0 | 20.9 |
+| list_candidates | 1.0 | 26.3 |
+| candidate_stats | 1.0 | 17.5 |
+| list_job_descriptions | 1.0 | 4.4 |
+| match_candidates_to_jd | 1.0 | 22.1 |
+| match_jd_text | 1.0 | 20.9 |
+| send_teams_notification | 1.0 | 3.7 |
 
 ## Agent task completion
 
