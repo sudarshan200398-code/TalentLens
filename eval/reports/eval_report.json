@@ -22,17 +22,17 @@
       "outcomes": {
         "created": 30
       },
-      "seconds": 1.14
+      "seconds": 1.17
     },
     "matching": {
       "jds": 7,
-      "ndcg@5": 0.974,
+      "ndcg@5": 0.969,
       "precision@3": 0.952,
       "top1_accuracy": 1.0,
       "mrr": 1.0,
       "ndcg@5_per_jd": {
         "JD-001": 0.968,
-        "JD-002": 1.0,
+        "JD-002": 0.968,
         "JD-003": 0.968,
         "JD-004": 0.968,
         "JD-005": 0.968,
@@ -55,35 +55,35 @@
       "per_tool": {
         "search_candidates": {
           "success_rate": 1.0,
-          "p95_ms": 24.8
+          "p95_ms": 31.9
         },
         "get_candidate": {
           "success_rate": 1.0,
-          "p95_ms": 15.1
+          "p95_ms": 17.3
         },
         "list_candidates": {
           "success_rate": 1.0,
-          "p95_ms": 20.2
+          "p95_ms": 18.5
         },
         "candidate_stats": {
           "success_rate": 1.0,
-          "p95_ms": 16.6
+          "p95_ms": 15.5
         },
         "list_job_descriptions": {
           "success_rate": 1.0,
-          "p95_ms": 3.0
+          "p95_ms": 4.8
         },
         "match_candidates_to_jd": {
           "success_rate": 1.0,
-          "p95_ms": 25.4
+          "p95_ms": 20.7
         },
         "match_jd_text": {
           "success_rate": 1.0,
-          "p95_ms": 22.6
+          "p95_ms": 19.1
         },
         "send_teams_notification": {
           "success_rate": 1.0,
-          "p95_ms": 3.9
+          "p95_ms": 3.3
         }
       }
     },
@@ -362,7 +362,7 @@
       "pass": true
     },
     "matching.ndcg@5": {
-      "value": 0.974,
+      "value": 0.969,
       "threshold": 0.85,
       "pass": true
     },

@@ -164,8 +164,14 @@ def find_skills(text: str, strict: bool = True) -> list[str]:
 
 
 def canonical_skill(name: str) -> str:
-    hits = find_skills(name, strict=False)
-    return hits[0] if hits else name.strip()
+    """Map one skill name to its canonical form. Exact names win, then the longest alias match
+    (so "Azure DevOps" stays "Azure DevOps" instead of collapsing to "Azure")."""
+    clean = name.strip()
+    for canon, aliases in SKILL_ALIASES.items():
+        if clean.lower() == canon.lower() or clean.lower() in aliases:
+            return canon
+    hits = find_skills(clean, strict=False)
+    return max(hits, key=len) if hits else clean
 
 
 def find_certifications(text: str) -> list[str]:

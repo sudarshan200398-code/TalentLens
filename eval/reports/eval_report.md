@@ -1,6 +1,6 @@
 # Agent Evaluation Report
 
-Generated: 2026-11-27 15:00:21  ·  LLM provider: `local`  ·  judge: `heuristic`
+Generated: 2026-11-28 18:33:04  ·  LLM provider: `local`  ·  judge: `heuristic`
 
 ## Quality gates
 
@@ -8,7 +8,7 @@ Generated: 2026-11-27 15:00:21  ·  LLM provider: `local`  ·  judge: `heuristic
 |---|---|---|---|
 | extraction.field_accuracy | 1.0 | 0.9 | PASS |
 | extraction.skill_f1 | 1.0 | 0.9 | PASS |
-| matching.ndcg@5 | 0.974 | 0.85 | PASS |
+| matching.ndcg@5 | 0.969 | 0.85 | PASS |
 | matching.top1_accuracy | 1.0 | 0.85 | PASS |
 | search.recall@10 | 1.0 | 0.85 | PASS |
 | search.mrr | 0.933 | 0.8 | PASS |
@@ -34,12 +34,12 @@ Skills: precision 1.0, recall 1.0, F1 1.0 over 30 resumes.
 
 ## JD matching
 
-nDCG@5 0.974 · precision@3 0.952 · top-1 1.0 · MRR 1.0
+nDCG@5 0.969 · precision@3 0.952 · top-1 1.0 · MRR 1.0
 
 | JD | nDCG@5 |
 |---|---|
 | JD-001 | 0.968 |
-| JD-002 | 1.0 |
+| JD-002 | 0.968 |
 | JD-003 | 0.968 |
 | JD-004 | 0.968 |
 | JD-005 | 0.968 |
@@ -56,14 +56,14 @@ precision@5 0.933 · recall@10 1.0 · MRR 0.933 · nDCG@10 1.0 over 15 queries
 
 | Tool | Success | p95 ms |
 |---|---|---|
-| search_candidates | 1.0 | 24.8 |
-| get_candidate | 1.0 | 15.1 |
-| list_candidates | 1.0 | 20.2 |
-| candidate_stats | 1.0 | 16.6 |
-| list_job_descriptions | 1.0 | 3.0 |
-| match_candidates_to_jd | 1.0 | 25.4 |
-| match_jd_text | 1.0 | 22.6 |
-| send_teams_notification | 1.0 | 3.9 |
+| search_candidates | 1.0 | 31.9 |
+| get_candidate | 1.0 | 17.3 |
+| list_candidates | 1.0 | 18.5 |
+| candidate_stats | 1.0 | 15.5 |
+| list_job_descriptions | 1.0 | 4.8 |
+| match_candidates_to_jd | 1.0 | 20.7 |
+| match_jd_text | 1.0 | 19.1 |
+| send_teams_notification | 1.0 | 3.3 |
 
 ## Agent task completion
 

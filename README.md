@@ -37,8 +37,8 @@ hr-agent approvals approve APR-XXXXXXXX --as hr-admin-01
 hr-agent chat --role recruiter               # interactive; tools run as MCP servers
 hr-agent audit verify
 
-hr-agent serve                               # http://127.0.0.1:8000 : uploader + chat
-pytest                                       # 225 tests
+hr-agent serve                               # http://127.0.0.1:8000 : web app
+pytest                                       # 227 tests
 python eval/run_eval.py                      # metrics + quality gates
 ```
 
@@ -54,6 +54,31 @@ Scores are decision support only; please review profiles before shortlisting.
 
 _AI-generated from the candidate repository; verify before making recruitment decisions._
 ```
+
+## Web app
+
+A React + TypeScript + Tailwind single-page app (`frontend/`) served by the FastAPI backend:
+
+| Page | What you can do |
+|---|---|
+| Dashboard | KPIs, pipeline by stage, experience spread, top skills, recently updated candidates, Teams notification feed |
+| Upload resumes | Drag and drop up to 25 PDF / DOCX files and see the result for each: added, duplicate merged, possible duplicate, rejected or flagged |
+| Candidates | Plain-English search showing how the query was understood, stage filters, a "flagged only" view, and a profile drawer to change stage or request deletion |
+| Job matching | Pick an open role or paste a JD, then see ranked candidates with a score ring, a per-component breakdown, matched and missing skills, and a shortlist button |
+| HR assistant | Chat with the Agent Framework assistant, with suggested prompts and guardrails shown |
+| Approvals | HR admins approve or reject deletions and bulk changes |
+| Activity | Teams notification history and the audit log with chain verification |
+
+The role switcher in the top bar (Recruiter, Hiring manager, Viewer, HR admin) uses dev header auth, so you can see RBAC and PII masking change live. Light and dark themes and mobile layouts are supported.
+
+```bash
+hr-agent serve                    # serves the prebuilt UI at http://127.0.0.1:8000
+cd frontend && npm install && npm run dev   # hot-reload UI on :5173, proxies /api to :8000
+npm run build                     # rebuild frontend/dist after UI changes
+```
+
+![Dashboard](docs/screenshots/dashboard.png)
+![Job matching](docs/screenshots/matching.png)
 
 ## Using real Microsoft services
 
@@ -80,6 +105,7 @@ src/hr_agent/   application code (see docs/LLD.md §1)
 data/           resumes/, edge_cases/, jds/, tracker/ (generated), runtime/ (audit, approvals, outbox)
 eval/           golden/ datasets, run_eval.py, judge.py, reports/
 tests/          regression/, edge/, negative/, security/, integration/
+frontend/       React + Vite + Tailwind web app (dist/ is prebuilt)
 scripts/        generate_sample_data.py
 docs/           HLD, LLD, security & RAI, testing & evaluation
 ```

@@ -175,3 +175,36 @@ def test_api_upload_chat_and_rbac(settings):
     assert client.get("/api/audit", headers={"X-User-Role": "hr_admin"}).json()["chain_valid"] is True
     assert client.get("/api/candidates/search", params={"q": "female engineers"}).json()["status"] == "error"
     assert client.get("/", headers={}).status_code == 200
+
+
+def test_api_endpoints_used_by_web_ui(settings, index):
+    import importlib
+
+    from fastapi.testclient import TestClient
+
+    import hr_agent.api.app as app_module
+
+    importlib.reload(app_module)
+    c = TestClient(app_module.app)
+    rec = {"X-User-Role": "recruiter", "X-User-Id": "rec-ui"}
+    me = c.get("/api/me", headers={"X-User-Role": "hiring_manager"}).json()
+    assert me["role"] == "hiring_manager" and "candidate:write" not in me["permissions"]
+    d = c.get("/api/dashboard", headers=rec).json()
+    assert d["total_candidates"] == 30 and d["jobs"] == 7 and sum(d["experience_bands"].values()) == 30
+    assert len(c.get("/api/candidates", headers=rec).json()["candidates"]) == 30
+    cid = index[0]["candidate_id"]
+    assert c.patch(f"/api/candidates/{cid}/status", json={"status": "Shortlisted"}, headers=rec).json()["status"] == "ok"
+    assert c.patch(f"/api/candidates/{cid}/status", json={"status": "Hired"}, headers={"X-User-Role": "viewer"}).json()["status"] == "denied"
+    r = c.post(f"/api/candidates/{cid}/delete-request", json={"reason": "withdrew consent"}, headers=rec).json()
+    assert r["status"] == "pending_approval"
+    assert c.post(f"/api/candidates/{cid}/delete-request", json={"reason": "x"}, headers=rec).status_code == 422
+    m = c.post("/api/jds/match-text", json={"jd_text": "Kubernetes engineer\nLocation: Hyderabad\n4+ years Azure, Terraform"}, headers=rec).json()
+    assert m["status"] == "ok" and m["results"]
+    assert any(e["event_type"] == "approval_required" for e in c.get("/api/notifications", headers=rec).json())
+    assert c.get("/api/unknown-endpoint").status_code == 404
+
+
+def test_azure_devops_is_not_collapsed_into_azure():
+    from hr_agent.extraction.taxonomy import canonical_skill
+
+    assert canonical_skill("Azure DevOps") == "Azure DevOps" and canonical_skill("k8s") == "Kubernetes"

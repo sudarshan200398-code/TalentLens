@@ -1,0 +1,27 @@
+import { Route, Routes } from "react-router-dom";
+import Layout from "./components/Layout";
+import Dashboard from "./pages/Dashboard";
+import Upload from "./pages/Upload";
+import Candidates from "./pages/Candidates";
+import Matching from "./pages/Matching";
+import Assistant from "./pages/Assistant";
+import Approvals from "./pages/Approvals";
+import Activity from "./pages/Activity";
+
+export default function App() {
+  return (
+    <Layout>
+      <Routes>
+        <Route path="/" element={<Dashboard />} />
+        <Route path="/upload" element={<Upload />} />
+        <Route path="/candidates" element={<Candidates />} />
+        <Route path="/candidates/:id" element={<Candidates />} />
+        <Route path="/matching" element={<Matching />} />
+        <Route path="/assistant" element={<Assistant />} />
+        <Route path="/approvals" element={<Approvals />} />
+        <Route path="/activity" element={<Activity />} />
+        <Route path="*" element={<Dashboard />} />
+      </Routes>
+    </Layout>
+  );
+}

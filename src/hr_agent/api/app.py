@@ -11,15 +11,19 @@ import base64
 import os
 from typing import Any
 
+from pathlib import Path
+
 from fastapi import Depends, FastAPI, File, Header, HTTPException, UploadFile
-from fastapi.responses import HTMLResponse
+from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import FileResponse, HTMLResponse
+from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 
 from ..agents.hr_assistant import HRAssistant
 from ..config import get_settings
 from ..observability.logging_setup import configure_logging, new_correlation_id
 from ..observability.metrics import metrics
-from ..security.rbac import Permission, Principal, Role
+from ..security.rbac import ROLE_PERMISSIONS, Permission, Principal, Role
 from ..services.container import build_container
 from ..services.tools import HRToolService
 
@@ -28,6 +32,9 @@ configure_logging(settings.log_level, settings.log_json)
 container = build_container(settings)
 app = FastAPI(title="HR Recruitment Intelligence Agent", version="0.1.0")
 _assistants: dict[tuple[str, str], HRAssistant] = {}
+FRONTEND_DIST = Path(os.getenv("HR_FRONTEND_DIST", str(Path(__file__).resolve().parents[3] / "frontend" / "dist")))
+# Vite dev server only; production serves the built SPA from the same origin.
+app.add_middleware(CORSMiddleware, allow_origins=["http://localhost:5173", "http://127.0.0.1:5173"], allow_methods=["*"], allow_headers=["*"])
 MAX_FILES_PER_UPLOAD = 25
 
 
@@ -52,6 +59,76 @@ class ChatRequest(BaseModel):
 
 class Decision(BaseModel):
     approve: bool
+
+
+class StatusChange(BaseModel):
+    status: str = Field(min_length=1, max_length=20)
+    note: str = Field("", max_length=200)
+
+
+class DeleteRequest(BaseModel):
+    reason: str = Field(min_length=5, max_length=200)
+
+
+class JDText(BaseModel):
+    jd_text: str = Field(min_length=1, max_length=8000)
+    top_k: int = Field(5, ge=1, le=50)
+
+
+@app.get("/api/me")
+def me(p: Principal = Depends(current_principal)) -> dict[str, Any]:
+    return {"user_id": p.user_id, "role": p.role.value, "permissions": sorted(x.value for x in ROLE_PERMISSIONS[p.role])}
+
+
+@app.get("/api/dashboard")
+def dashboard(svc: HRToolService = Depends(tools)) -> dict[str, Any]:
+    stats = svc.candidate_stats()
+    if stats.get("status") != "ok":
+        raise HTTPException(403, stats.get("error", "denied"))
+    recent = sorted(container.repository.list_all(), key=lambda c: c.updated_at, reverse=True)[:6]
+    notes = container.notifier.read()[-8:] if hasattr(container.notifier, "read") else []
+    by_exp = {"0-2": 0, "3-5": 0, "6-9": 0, "10+": 0}
+    by_loc: dict[str, int] = {}
+    for c in container.repository.list_all():
+        y = c.total_experience_years
+        by_exp["0-2" if y <= 2 else "3-5" if y <= 5 else "6-9" if y <= 9 else "10+"] += 1
+        by_loc[c.location or "Unknown"] = by_loc.get(c.location or "Unknown", 0) + 1
+    return {
+        **stats,
+        "experience_bands": by_exp,
+        "locations": dict(sorted(by_loc.items(), key=lambda kv: -kv[1])[:8]),
+        "jobs": len(container.jds.list()),
+        "pending_approvals": len(container.approvals.list("pending")),
+        "recent_candidates": [svc._view(c.model_dump(mode="json")) | {"updated_at": c.updated_at} for c in recent],
+        "recent_events": [{"type": n["event"]["event_type"], "title": n["event"]["title"], "severity": n["event"]["severity"], "ts": n["event"]["ts"]}
+                          for n in reversed(notes)],
+    }
+
+
+@app.get("/api/candidates")
+def list_candidates(status: str | None = None, limit: int = 100, svc: HRToolService = Depends(tools)) -> dict[str, Any]:
+    return svc.list_candidates(status=status, limit=limit)
+
+
+@app.patch("/api/candidates/{candidate_id}/status")
+def change_status(candidate_id: str, body: StatusChange, svc: HRToolService = Depends(tools)) -> dict[str, Any]:
+    return svc.update_candidate_status(candidate_ids=[candidate_id], status=body.status, note=body.note)
+
+
+@app.post("/api/candidates/{candidate_id}/delete-request")
+def request_delete(candidate_id: str, body: DeleteRequest, svc: HRToolService = Depends(tools)) -> dict[str, Any]:
+    return svc.delete_candidate(candidate_id=candidate_id, reason=body.reason)
+
+
+@app.post("/api/jds/match-text")
+def match_text(body: JDText, svc: HRToolService = Depends(tools)) -> dict[str, Any]:
+    return svc.match_jd_text(jd_text=body.jd_text, top_k=body.top_k)
+
+
+@app.get("/api/notifications")
+def notifications(limit: int = 30, p: Principal = Depends(current_principal)) -> list[dict[str, Any]]:
+    notes = container.notifier.read() if hasattr(container.notifier, "read") else []
+    return [n["event"] for n in reversed(notes[-max(1, min(limit, 200)):])]
 
 
 @app.get("/healthz")
@@ -127,9 +204,26 @@ def audit(limit: int = 50, p: Principal = Depends(current_principal)) -> dict[st
     return {"chain_valid": ok, "first_bad_entry": idx, "entries": container.audit.read(limit)}
 
 
-@app.get("/", response_class=HTMLResponse)
-def index() -> str:
+if (FRONTEND_DIST / "assets").exists():
+    app.mount("/assets", StaticFiles(directory=FRONTEND_DIST / "assets"), name="assets")
+
+
+@app.get("/", response_class=HTMLResponse, include_in_schema=False)
+def index():  # type: ignore[no-untyped-def]
+    if (FRONTEND_DIST / "index.html").exists():
+        return FileResponse(FRONTEND_DIST / "index.html")
     return _INDEX_HTML
+
+
+@app.get("/{path:path}", include_in_schema=False)
+def spa_fallback(path: str):  # type: ignore[no-untyped-def]
+    """Client-side routes (/candidates, /matching, ...) resolve to the SPA; unknown API paths 404."""
+    if path.startswith("api/") or not (FRONTEND_DIST / "index.html").exists():
+        raise HTTPException(404, "Not found")
+    candidate = (FRONTEND_DIST / path).resolve()
+    if candidate.is_file() and FRONTEND_DIST.resolve() in candidate.parents:
+        return FileResponse(candidate)
+    return FileResponse(FRONTEND_DIST / "index.html")
 
 
 _INDEX_HTML = """<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
