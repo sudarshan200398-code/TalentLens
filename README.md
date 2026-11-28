@@ -36,7 +36,7 @@ hr-agent chat --role recruiter               # interactive; tools run as MCP ser
 hr-agent audit verify
 
 hr-agent serve                               # http://127.0.0.1:8000 : web app (add --host 0.0.0.0 on a server)
-pytest                                       # 252 tests
+pytest                                       # 266 tests
 python eval/run_eval.py                      # metrics + quality gates
 ```
 
@@ -85,6 +85,13 @@ Sign-in returns a signed JWT (HS256), set as an HttpOnly, SameSite=Strict cookie
 * **Search by name, ID or email:** the Candidates search bar finds people by name (case-insensitive substring, plus RapidFuzz `partial_ratio >= 75` for typos such as "Isita Sharma"), candidate ID or email, alongside the plain-English filters. A live autocomplete shows matches after 2 characters. Roles without contact access cannot search by email.
 * **Export Excel (.xlsx):** on the Dashboard and Candidates pages. Recruiters and admins download the live tracker; hiring managers and viewers get a copy with email and phone masked and LinkedIn removed.
 * **Edit profile:** recruiters and admins can fix misparsed fields in the profile drawer. Changes are validated, saved to Excel (version +1, ChangeLog row) and written to the audit log (field names only).
+* **Bulk stage changes:** tick candidates (or "select all visible") and move them in one go. Up to 5 apply at once; more go to an HR admin as an approval request.
+* **Review & resolve:** flagged profiles show why they were flagged. Clear a review flag after checking, or compare a possible duplicate side by side and merge or mark it distinct. Every decision lands in the ChangeLog sheet and the audit log.
+* **History tab:** each profile's timeline (created, merged, edited, stage changes, flags resolved) with version, time and role.
+* **Original resume:** recruiters and admins can preview the PDF or download the Word file. Files are kept in `data/resume_store/` (git-ignored) and removed when a deletion is approved.
+* **Job descriptions:** create, edit, archive and restore roles on the Job matching page.
+* **Compare candidates:** tick 2 or 3 ranked candidates and compare scores, each score part, skills, experience and flags side by side.
+* **Manual profiles:** when a resume can't be read (for example a scanned image), "Create profile manually" opens a form; duplicate checks still run.
 * **Sync from SharePoint / OneDrive:** on the Upload page. With `HR_REPOSITORY=graph` it pulls new PDF and DOCX files from `GRAPH_RESUME_FOLDER`; offline it reads `data/sharepoint_inbox/` (created on first use). Already-synced files are skipped.
 
 | Endpoint | Who | Purpose |
@@ -94,6 +101,12 @@ Sign-in returns a signed JWT (HS256), set as an HttpOnly, SameSite=Strict cookie
 | `GET /api/candidates/export` | all roles (masked for HM / viewer) | Excel download |
 | `PATCH /api/candidates/{id}` | recruiter, HR admin | Edit profile |
 | `POST /api/ingest/sync` | recruiter, HR admin | SharePoint / OneDrive sync |
+| `POST /api/candidates/bulk-status` | recruiter, HR admin | Bulk stage change (more than 5 goes to HR admin approval) |
+| `GET /api/candidates/{id}/review`, `POST /api/candidates/{id}/resolve-flag` | read: all roles; resolve: recruiter, HR admin | Review flags; `clear_flag`, `mark_distinct`, `merge_into` |
+| `POST /api/candidates/manual` | recruiter, HR admin | Create a profile by hand (scanned or unreadable resumes) |
+| `GET /api/candidates/{id}/history` | all roles | Version timeline from the ChangeLog sheet |
+| `GET /api/candidates/{id}/resume` | recruiter, HR admin | Original PDF (inline) or DOCX (download) |
+| `GET/POST /api/jds`, `PATCH /api/jds/{id}`, `DELETE /api/jds/{id}`, `POST /api/jds/{id}/restore` | manage: recruiter, HR admin | Create, edit, archive and restore job descriptions |
 
 Light and dark themes and mobile layouts are supported.
 

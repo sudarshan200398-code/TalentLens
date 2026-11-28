@@ -117,6 +117,10 @@ class JobDescription(BaseModel):
     certifications: list[str] = Field(default_factory=list)
     min_education_level: int = 0
     description: str = ""
+    department: str | None = None
+    status: str = "open"  # open | archived
+    created_by: str | None = None
+    updated_at: str | None = None
 
 
 class ScoreBreakdown(BaseModel):

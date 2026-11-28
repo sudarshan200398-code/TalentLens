@@ -8,7 +8,9 @@ SharePoint / OneDrive (:mod:`.graph_excel_repository`).
 from __future__ import annotations
 
 import json
-from typing import Any, Protocol
+from contextlib import contextmanager
+from contextvars import ContextVar
+from typing import Any, Iterator, Protocol
 
 from ..domain.models import CandidateProfile
 
@@ -19,6 +21,37 @@ COLUMNS = [
     "created_at", "updated_at", "version",
 ]
 LIST_SEP = "; "
+
+
+CHANGELOG_COLUMNS = ["ts", "candidate_id", "action", "version", "source", "operation", "actor", "role", "details"]
+
+# Who is changing the tracker and why. Set by the tool layer so every ChangeLog row can say
+# which operation, user and role made the change (the repository itself has no request context).
+_change_context: ContextVar[dict[str, Any] | None] = ContextVar("change_context", default=None)
+
+
+@contextmanager
+def change_context(operation: str, actor: str, role: str) -> Iterator[dict[str, Any]]:
+    ctx = {"operation": operation, "actor": actor, "role": role, "details": {}}
+    token = _change_context.set(ctx)
+    try:
+        yield ctx
+    finally:
+        _change_context.reset(token)
+
+
+def note_change(**details: Any) -> None:
+    """Add details (changed fields, old/new stage, merge source...) to the next ChangeLog rows."""
+    ctx = _change_context.get()
+    if ctx is not None:
+        ctx["details"].update(details)
+
+
+def changelog_extra() -> list[Any]:
+    ctx = _change_context.get() or {}
+    details = ctx.get("details") or {}
+    return [ctx.get("operation", ""), ctx.get("actor", ""), ctx.get("role", ""),
+            json.dumps(details, default=str)[:1000] if details else ""]
 
 
 class CandidateRepository(Protocol):

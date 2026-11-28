@@ -151,3 +151,20 @@ def apply_profile_changes(profile: CandidateProfile, changes: dict[str, Any],
     if "manually_edited" not in updated.extraction_method:
         updated.extraction_method = f"{updated.extraction_method}+manually_edited"
     return updated, changed
+
+
+def build_manual_profile(data: dict[str, Any], others: list[CandidateProfile], source_file: str | None = None) -> CandidateProfile:
+    """A profile typed in by a recruiter, e.g. for a scanned resume the reader could not parse."""
+    if not isinstance(data, dict) or not data.get("name"):
+        raise ProfileEditError("name is required")
+    if not (data.get("email") or data.get("phone")):
+        raise ProfileEditError("Add an email or phone number so duplicates can be detected")
+    stub = CandidateProfile(full_name="New candidate")
+    profile, _ = apply_profile_changes(stub, data, [])  # duplicates are handled by the caller, with a clearer answer
+    src = _clean_text(source_file, "source_file", 160) if source_file else None
+    profile.source_files = [f"manual entry ({src})" if src else "manual entry"]
+    profile.extraction_method = "manual"
+    profile.extraction_confidence = 1.0
+    profile.candidate_id = ""
+    profile.ensure_id()
+    return profile

@@ -1,8 +1,8 @@
 import { FormEvent, KeyboardEvent, useEffect, useMemo, useRef, useState } from "react";
-import { useNavigate, useParams, useSearchParams } from "react-router-dom";
-import { Download, Filter, Loader2, MapPin, Search, Sparkles, UserRound, Users, X } from "lucide-react";
+import { Link, useNavigate, useParams, useSearchParams } from "react-router-dom";
+import { ArrowRightLeft, Download, Filter, Loader2, MapPin, Search, ShieldCheck, Sparkles, UserRound, Users, X } from "lucide-react";
 import { api, CandidateSummary, SearchHit, STATUSES, Suggestion } from "../lib/api";
-import { useRole } from "../lib/role";
+import { can, useRole } from "../lib/role";
 import { useAsync } from "../lib/useAsync";
 import { Avatar, Chip, Empty, ErrorNote, PageHeader, RiskFlags, Spinner, StatusBadge, cx } from "../components/ui";
 import CandidateDrawer from "../components/CandidateDrawer";
@@ -41,6 +41,31 @@ function useSuggestions(text: string, enabled: boolean) {
   return { items, loading };
 }
 
+function BulkBar({ ids, onDone, onClear }: { ids: string[]; onDone: (r: { status: string; approval_id?: string; updated?: string[]; error?: string }, stage: string) => void; onClear: () => void }) {
+  const [stage, setStage] = useState("Screening");
+  const [busy, setBusy] = useState(false);
+  const apply = async () => {
+    setBusy(true);
+    try { onDone(await api.send("/api/candidates/bulk-status", "POST", { candidate_ids: ids, stage }), stage); }
+    catch (e) { onDone({ status: "error", error: (e as Error).message }, stage); } finally { setBusy(false); }
+  };
+  return (
+    <div className="fixed inset-x-0 bottom-4 z-30 flex justify-center px-4 lg:pl-64">
+      <div className="flex w-full max-w-2xl flex-wrap items-center gap-2 rounded-2xl bg-slate-900 px-4 py-3 text-white shadow-2xl ring-1 ring-white/10 dark:bg-slate-800">
+        <span className="text-sm font-semibold">{ids.length} selected</span>
+        <button className="rounded-lg px-2 py-1 text-xs text-slate-300 hover:bg-white/10" onClick={onClear}>Clear</button>
+        <div className="flex-1" />
+        <label className="flex items-center gap-2 text-sm"><span className="hidden sm:inline">Move to</span>
+          <select value={stage} onChange={(e) => setStage(e.target.value)} aria-label="Target stage" className="rounded-lg border-0 bg-white/10 px-2 py-1.5 text-sm text-white focus:ring-2 focus:ring-brand-400 [&>option]:text-slate-900">
+            {STATUSES.map((s) => <option key={s} value={s}>{s}</option>)}
+          </select></label>
+        <button className="btn-primary !py-1.5" disabled={busy} onClick={apply}>{busy ? <Loader2 className="h-4 w-4 animate-spin" /> : <ArrowRightLeft className="h-4 w-4" />}Bulk change stage</button>
+        {ids.length > 5 && <p className="w-full text-xs text-amber-300">More than 5 candidates: this will be sent to an HR admin for approval.</p>}
+      </div>
+    </div>
+  );
+}
+
 function Highlight({ text, term }: { text: string; term: string }) {
   const i = text.toLowerCase().indexOf(term.trim().toLowerCase());
   if (!term.trim() || i < 0) return <>{text}</>;
@@ -74,6 +99,12 @@ export default function Candidates() {
   }, [query, search.data, list.data, byId, status, flagged]);
 
   const setParam = (k: string, v: string) => { const p = new URLSearchParams(params); if (v) p.set(k, v); else p.delete(k); setParams(p); };
+  const toast = useToast();
+  const [picked, setPicked] = useState<Set<string>>(new Set());
+  const [banner, setBanner] = useState<{ approval_id: string; count: number; stage: string } | null>(null);
+  const writable = can.write(role);
+  useEffect(() => setPicked(new Set()), [role]);
+  const togglePick = (cid: string) => setPicked((p) => { const n = new Set(p); if (n.has(cid)) n.delete(cid); else n.add(cid); return n; });
   const [focused, setFocused] = useState(false);
   const [active, setActive] = useState(-1);
   const boxRef = useRef<HTMLFormElement>(null);
@@ -98,6 +129,14 @@ export default function Candidates() {
     else if (e.key === "Enter" && active >= 0) { e.preventDefault(); pick(sugg.items[active]); }
   };
   const submit = (e: FormEvent) => { e.preventDefault(); setFocused(false); setParam("q", q.trim()); };
+  const visibleIds = rows.map((c) => c.candidate_id);
+  const allPicked = visibleIds.length > 0 && visibleIds.every((x) => picked.has(x));
+  const toggleAll = () => setPicked((p) => { const n = new Set(p); if (allPicked) visibleIds.forEach((x) => n.delete(x)); else visibleIds.forEach((x) => n.add(x)); return n; });
+  const bulkDone = (r: { status: string; approval_id?: string; updated?: string[]; error?: string }, stage: string) => {
+    if (r.status === "pending_approval" && r.approval_id) { setBanner({ approval_id: r.approval_id, count: picked.size, stage }); setPicked(new Set()); }
+    else if (r.status === "ok") { toast(`Moved ${r.updated?.length ?? 0} candidate(s) to ${stage}`, "success"); setPicked(new Set()); list.reload(); }
+    else toast(r.error || "Not permitted", "error");
+  };
   const counts = useMemo(() => {
     const m: Record<string, number> = {}; (list.data?.candidates || []).forEach((c) => (m[c.status] = (m[c.status] || 0) + 1)); return m;
   }, [list.data]);
@@ -151,6 +190,14 @@ export default function Candidates() {
         </div>
       )}
 
+      {banner && (
+        <div role="status" className="mt-4 flex flex-col gap-2 rounded-2xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-900 dark:border-amber-500/30 dark:bg-amber-500/10 dark:text-amber-100 sm:flex-row sm:items-center">
+          <ShieldCheck className="h-5 w-5 shrink-0" />
+          <div className="flex-1"><b>Sent for HR admin approval.</b> Moving {banner.count} candidates to {banner.stage} needs approval because it is more than 5 at once. Request <span className="font-mono">{banner.approval_id}</span>.</div>
+          <div className="flex gap-2"><Link to="/approvals" className="btn-outline !py-1.5">Open Approvals</Link><button className="btn-ghost !p-2" aria-label="Dismiss" onClick={() => setBanner(null)}><X className="h-4 w-4" /></button></div>
+        </div>
+      )}
+
       <div className="mt-5 flex gap-2 overflow-x-auto pb-1">
         {["", ...STATUSES].map((s) => (
           <button key={s || "all"} onClick={() => setParam("status", s)} className={cx("whitespace-nowrap rounded-xl px-3 py-1.5 text-sm font-medium transition",
@@ -169,11 +216,12 @@ export default function Candidates() {
           <>
             <table className="hidden w-full text-left text-sm md:table">
               <thead className="bg-slate-50 text-xs uppercase tracking-wide text-slate-500 dark:bg-slate-800/50">
-                <tr><th className="px-5 py-3 font-medium">Candidate</th><th className="px-3 py-3 font-medium">Experience</th><th className="px-3 py-3 font-medium">Skills</th><th className="px-3 py-3 font-medium">Status</th>{query && <th className="px-5 py-3 text-right font-medium">Relevance</th>}</tr>
+                <tr>{writable && <th className="w-10 py-3 pl-5"><input type="checkbox" className="h-4 w-4 rounded border-slate-300 text-brand-600 focus:ring-brand-500" checked={allPicked} onChange={toggleAll} aria-label="Select all visible candidates" /></th>}<th className="px-5 py-3 font-medium">Candidate</th><th className="px-3 py-3 font-medium">Experience</th><th className="px-3 py-3 font-medium">Skills</th><th className="px-3 py-3 font-medium">Status</th>{query && <th className="px-5 py-3 text-right font-medium">Relevance</th>}</tr>
               </thead>
               <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
                 {rows.map((c) => (
-                  <tr key={c.candidate_id} onClick={() => nav(`/candidates/${c.candidate_id}?${params}`)} className="cursor-pointer transition hover:bg-slate-50 dark:hover:bg-slate-800/40">
+                  <tr key={c.candidate_id} onClick={() => nav(`/candidates/${c.candidate_id}?${params}`)} className={cx("cursor-pointer transition hover:bg-slate-50 dark:hover:bg-slate-800/40", picked.has(c.candidate_id) && "bg-brand-50/60 dark:bg-brand-500/10")}>
+                    {writable && <td className="py-3.5 pl-5" onClick={(e) => e.stopPropagation()}><input type="checkbox" className="h-4 w-4 rounded border-slate-300 text-brand-600 focus:ring-brand-500" checked={picked.has(c.candidate_id)} onChange={() => togglePick(c.candidate_id)} aria-label={`Select ${c.full_name}`} /></td>}
                     <td className="px-5 py-3.5"><div className="flex items-center gap-3"><Avatar name={c.full_name} size="sm" />
                       <div className="min-w-0"><div className="font-medium">{c.full_name}</div><div className="flex items-center gap-1 text-xs text-slate-500">{c.current_title || "-"}{c.location && <><span>·</span><MapPin className="h-3 w-3" />{c.location}</>}</div>
                         <div className="mt-1"><RiskFlags flags={c.risk_flags} /></div></div></div></td>
@@ -186,8 +234,10 @@ export default function Candidates() {
               </tbody>
             </table>
             <ul className="divide-y divide-slate-100 dark:divide-slate-800 md:hidden">
+              {writable && <li className="flex items-center gap-3 bg-slate-50 px-4 py-2 text-xs text-slate-500 dark:bg-slate-800/50"><input type="checkbox" className="h-4 w-4 rounded border-slate-300 text-brand-600" checked={allPicked} onChange={toggleAll} aria-label="Select all visible candidates" />Select all visible</li>}
               {rows.map((c) => (
-                <li key={c.candidate_id} onClick={() => nav(`/candidates/${c.candidate_id}?${params}`)} className="flex gap-3 p-4">
+                <li key={c.candidate_id} onClick={() => nav(`/candidates/${c.candidate_id}?${params}`)} className={cx("flex gap-3 p-4", picked.has(c.candidate_id) && "bg-brand-50/60 dark:bg-brand-500/10")}>
+                  {writable && <input type="checkbox" onClick={(e) => e.stopPropagation()} className="mt-2 h-4 w-4 shrink-0 rounded border-slate-300 text-brand-600" checked={picked.has(c.candidate_id)} onChange={() => togglePick(c.candidate_id)} aria-label={`Select ${c.full_name}`} />}
                   <Avatar name={c.full_name} size="sm" />
                   <div className="min-w-0 flex-1">
                     <div className="flex items-start justify-between gap-2"><div className="font-medium">{c.full_name}</div><StatusBadge status={c.status} /></div>
@@ -200,7 +250,9 @@ export default function Candidates() {
           </>
         )}
       </div>
-      {id && <CandidateDrawer id={id} onClose={() => nav(`/candidates?${params}`)} onChanged={() => list.reload()} />}
+      {writable && picked.size > 0 && !id && <BulkBar ids={[...picked]} onDone={bulkDone} onClear={() => setPicked(new Set())} />}
+      {picked.size > 0 && <div className="h-24" />}
+      {id && <CandidateDrawer id={id} onClose={() => nav(`/candidates?${params}`)} onChanged={() => list.reload()} onOpen={(nid) => nav(`/candidates/${nid}?${params}`)} />}
     </>
   );
 }

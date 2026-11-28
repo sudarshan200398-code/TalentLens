@@ -51,3 +51,7 @@ class GraphExcelCandidateRepository:
             return False
         self._g.request("DELETE", f"{self._base}/rows/itemAt(index={existing})")
         return True
+
+    def history(self, candidate_id: str) -> list[dict]:
+        """The Graph workbook has no ChangeLog table yet; the audit log still records every change."""
+        return []

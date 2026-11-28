@@ -1,5 +1,5 @@
-import { ReactNode } from "react";
-import { AlertTriangle, Loader2 } from "lucide-react";
+import { ReactNode, useEffect } from "react";
+import { AlertTriangle, Loader2, X } from "lucide-react";
 
 export function cx(...c: (string | false | null | undefined)[]) { return c.filter(Boolean).join(" "); }
 
@@ -31,7 +31,7 @@ export function Chip({ children, tone = "slate" }: { children: ReactNode; tone?:
 
 export function RiskFlags({ flags }: { flags: string[] }) {
   if (!flags?.length) return null;
-  const label = (f: string) => f.startsWith("possible_duplicate_of") ? "Possible duplicate" : f === "prompt_injection" ? "Prompt injection" : f === "hidden_text" ? "Hidden text" : f;
+  const label = (f: string) => f.startsWith("possible_duplicate_of") ? "Possible duplicate" : f === "prompt_injection" ? "Prompt injection" : f === "hidden_text" ? "Hidden text" : f === "low_confidence" ? "Low confidence" : f;
   return <div className="flex flex-wrap gap-1">{[...new Set(flags.map(label))].map((f) => <Chip key={f} tone="amber"><AlertTriangle className="h-3 w-3" />{f}</Chip>)}</div>;
 }
 
@@ -107,6 +107,28 @@ export function Markdown({ text }: { text: string }) {
         : b.kind === "ol"
           ? <ol key={i} className="list-decimal space-y-1.5 pl-5 marker:text-slate-400">{b.lines.map((l, j) => <li key={j}>{inline(l.replace(/^\d+\.\s/, ""))}</li>)}</ol>
           : <ul key={i} className="list-disc space-y-1.5 pl-5 marker:text-slate-400">{b.lines.map((l, j) => <li key={j}>{inline(l.replace(/^-\s/, ""))}</li>)}</ul>)}
+    </div>
+  );
+}
+
+/** Centred dialog. Closes on Escape or a click on the backdrop. */
+export function Modal({ title, subtitle, onClose, children, footer, wide }: { title: string; subtitle?: string; onClose: () => void; children: ReactNode; footer?: ReactNode; wide?: boolean }) {
+  useEffect(() => {
+    const k = (e: KeyboardEvent) => { if (e.key === "Escape") { e.stopPropagation(); onClose(); } };
+    window.addEventListener("keydown", k, true);
+    return () => window.removeEventListener("keydown", k, true);
+  }, [onClose]);
+  return (
+    <div className="fixed inset-0 z-50 flex items-end justify-center sm:items-center sm:p-6" role="dialog" aria-modal="true" aria-label={title}>
+      <div className="absolute inset-0 bg-slate-900/40 backdrop-blur-sm" onClick={onClose} />
+      <div className={cx("relative flex max-h-[92vh] w-full flex-col rounded-t-2xl bg-white shadow-2xl dark:bg-slate-900 sm:rounded-2xl", wide ? "sm:max-w-5xl" : "sm:max-w-2xl")}>
+        <div className="flex items-start justify-between gap-4 border-b border-slate-100 px-5 py-4 dark:border-slate-800">
+          <div className="min-w-0"><h2 className="text-lg font-semibold">{title}</h2>{subtitle && <p className="text-sm text-slate-500">{subtitle}</p>}</div>
+          <button className="btn-ghost !p-2" onClick={onClose} aria-label="Close"><X className="h-5 w-5" /></button>
+        </div>
+        <div className="min-h-0 flex-1 overflow-y-auto px-5 py-5">{children}</div>
+        {footer && <div className="flex flex-wrap justify-end gap-2 border-t border-slate-100 px-5 py-3 dark:border-slate-800">{footer}</div>}
+      </div>
     </div>
   );
 }

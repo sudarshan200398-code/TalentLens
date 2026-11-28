@@ -7,6 +7,7 @@ so the MCP server and the API cannot corrupt the workbook with concurrent writes
 
 from __future__ import annotations
 
+import json
 import os
 import threading
 import time
@@ -20,7 +21,7 @@ from openpyxl.worksheet.table import Table, TableStyleInfo
 
 from ..domain.models import CandidateProfile, utcnow
 from ..observability.logging_setup import get_logger
-from .base import COLUMNS, profile_to_row, row_to_profile
+from .base import CHANGELOG_COLUMNS, COLUMNS, changelog_extra, profile_to_row, row_to_profile
 
 log = get_logger("repository.excel")
 SHEET = "Candidates"
@@ -50,7 +51,7 @@ class ExcelCandidateRepository:
             cell.fill = PatternFill("solid", fgColor="1F4E79")
         ws.freeze_panes = "A2"
         cl = wb.create_sheet(CHANGELOG)
-        cl.append(["ts", "candidate_id", "action", "version", "source"])
+        cl.append(CHANGELOG_COLUMNS)
         self._save(wb)
 
     @contextmanager
@@ -101,6 +102,37 @@ class ExcelCandidateRepository:
             if row and row[0]:
                 yield idx, dict(zip(header, row))
 
+    @staticmethod
+    def _log(wb, row: list) -> None:  # type: ignore[no-untyped-def]
+        cl = wb[CHANGELOG]
+        if cl.max_column < len(CHANGELOG_COLUMNS):  # workbooks created before the extra columns existed
+            for i, name in enumerate(CHANGELOG_COLUMNS, start=1):
+                cl.cell(row=1, column=i, value=name)
+        from ..security.guardrails import sanitize_for_storage
+
+        cl.append(row + [sanitize_for_storage(v) for v in changelog_extra()])
+
+    def history(self, candidate_id: str) -> list[dict]:
+        """ChangeLog rows for one candidate, oldest first."""
+        with self._lock:
+            wb = self._load()
+            cl = wb[CHANGELOG]
+            header = [c.value for c in cl[1]]
+            out = []
+            for row in cl.iter_rows(min_row=2, values_only=True):
+                rec = dict(zip(header, row))
+                if rec.get("candidate_id") != candidate_id:
+                    continue
+                details = rec.get("details") or ""
+                if isinstance(details, str) and details.startswith("'"):
+                    details = details[1:]
+                try:
+                    rec["details"] = json.loads(details) if details else {}
+                except ValueError:
+                    rec["details"] = {"note": str(details)[:200]}
+                out.append({k: rec.get(k) for k in CHANGELOG_COLUMNS})
+            return out
+
     # -- CandidateRepository -------------------------------------------------------------
     def list_all(self) -> list[CandidateProfile]:
         with self._lock:
@@ -133,7 +165,7 @@ class ExcelCandidateRepository:
             else:
                 ws.append(profile_to_row(profile))
                 action = "create"
-            wb[CHANGELOG].append([utcnow(), profile.candidate_id, action, profile.version, "; ".join(profile.source_files)[-200:]])
+            self._log(wb, [utcnow(), profile.candidate_id, action, profile.version, "; ".join(profile.source_files)[-200:]])
             self._save(wb)
         log.info("candidate saved", extra={"fields": {"candidate_id": profile.candidate_id, "action": action}})
         return profile
@@ -146,6 +178,6 @@ class ExcelCandidateRepository:
             if not row:
                 return False
             ws.delete_rows(row)
-            wb[CHANGELOG].append([utcnow(), candidate_id, "delete", None, ""])
+            self._log(wb, [utcnow(), candidate_id, "delete", None, ""])
             self._save(wb)
             return True

@@ -114,6 +114,38 @@ class ProfileUpdate(BaseModel):
     certifications: list[str] | None = Field(None, max_length=60)
 
 
+class BulkStatus(BaseModel):
+    candidate_ids: list[str] = Field(min_length=1, max_length=100)
+    stage: str = Field(min_length=1, max_length=20)
+    note: str = Field("", max_length=200)
+
+
+class ResolveFlag(BaseModel):
+    action: str = Field(pattern="^(clear_flag|mark_distinct|merge_into)$")
+    flag: str | None = Field(None, max_length=80)
+    target_candidate_id: str | None = Field(None, max_length=20)
+    note: str = Field("", max_length=200)
+
+
+class ManualProfile(ProfileUpdate):
+    name: str = Field(min_length=1, max_length=120)
+    source_file: str | None = Field(None, max_length=160)
+
+
+class JDFields(BaseModel):
+    title: str | None = Field(None, max_length=120)
+    department: str | None = Field(None, max_length=80)
+    location: str | None = Field(None, max_length=80)
+    remote_ok: bool | None = None
+    min_experience_years: float | None = Field(None, ge=0, le=40)
+    max_experience_years: float | None = Field(None, ge=0, le=40)
+    required_skills: list[str] | None = Field(None, max_length=30)
+    preferred_skills: list[str] | None = Field(None, max_length=30)
+    certifications: list[str] | None = Field(None, max_length=30)
+    min_education_level: int | None = Field(None, ge=0, le=4)
+    description: str | None = Field(None, max_length=8000)
+
+
 class JDText(BaseModel):
     jd_text: str = Field(min_length=1, max_length=8000)
     top_k: int = Field(5, ge=1, le=50)
@@ -216,6 +248,65 @@ def export_excel(svc: HRToolService = Depends(tools)) -> Response:
                              "X-Export-Masked": str(res["masked"]).lower()})
 
 
+@app.post("/api/candidates/bulk-status")
+def bulk_status(body: BulkStatus, svc: HRToolService = Depends(tools)) -> dict[str, Any]:
+    return svc.bulk_update_status(candidate_ids=body.candidate_ids, status=body.stage, note=body.note)
+
+
+@app.post("/api/candidates/manual")
+def manual_profile(body: ManualProfile, svc: HRToolService = Depends(tools)) -> dict[str, Any]:
+    fields = body.model_dump(exclude_unset=True, exclude={"source_file"})
+    return svc.create_candidate_manual(fields=fields, source_file=body.source_file)
+
+
+@app.get("/api/candidates/{candidate_id}/review")
+def candidate_review(candidate_id: str, svc: HRToolService = Depends(tools)) -> dict[str, Any]:
+    return svc.get_candidate_review(candidate_id=candidate_id)
+
+
+@app.post("/api/candidates/{candidate_id}/resolve-flag")
+def resolve_flag(candidate_id: str, body: ResolveFlag, svc: HRToolService = Depends(tools)) -> dict[str, Any]:
+    return svc.resolve_candidate_flag(candidate_id=candidate_id, action=body.action, flag=body.flag,
+                                      target_candidate_id=body.target_candidate_id, note=body.note)
+
+
+@app.get("/api/candidates/{candidate_id}/history")
+def candidate_history(candidate_id: str, svc: HRToolService = Depends(tools)) -> dict[str, Any]:
+    return svc.get_candidate_history(candidate_id=candidate_id)
+
+
+@app.get("/api/candidates/{candidate_id}/resume")
+def candidate_resume(candidate_id: str, file: str | None = None, svc: HRToolService = Depends(tools)) -> FileResponse:
+    res = svc.get_candidate_resume(candidate_id=candidate_id, file_name=file)
+    if res.get("status") != "ok":
+        raise HTTPException({"denied": 403, "not_found": 404}.get(res.get("status", ""), 400), res.get("error", "Not available"))
+    inline = res["media_type"] == "application/pdf"
+    return FileResponse(res["path"], media_type=res["media_type"], filename=res["file_name"],
+                        content_disposition_type="inline" if inline else "attachment",
+                        headers={"X-Content-Type-Options": "nosniff", "Cache-Control": "private, no-store"})
+
+
+@app.post("/api/jds")
+def create_jd(body: JDFields, svc: HRToolService = Depends(tools)) -> dict[str, Any]:
+    return svc.create_job_description(fields=body.model_dump(exclude_unset=True))
+
+
+@app.patch("/api/jds/{jd_id}")
+def update_jd(jd_id: str, body: JDFields, svc: HRToolService = Depends(tools)) -> dict[str, Any]:
+    return svc.update_job_description(jd_id=jd_id, fields=body.model_dump(exclude_unset=True))
+
+
+@app.delete("/api/jds/{jd_id}")
+def archive_jd(jd_id: str, svc: HRToolService = Depends(tools)) -> dict[str, Any]:
+    """Archives (hides from matching lists and the assistant); the JSON file is kept for history."""
+    return svc.archive_job_description(jd_id=jd_id, archived=True)
+
+
+@app.post("/api/jds/{jd_id}/restore")
+def restore_jd(jd_id: str, svc: HRToolService = Depends(tools)) -> dict[str, Any]:
+    return svc.archive_job_description(jd_id=jd_id, archived=False)
+
+
 @app.patch("/api/candidates/{candidate_id}")
 def edit_profile(candidate_id: str, body: ProfileUpdate, svc: HRToolService = Depends(tools)) -> dict[str, Any]:
     return svc.update_candidate_profile(candidate_id=candidate_id, changes=body.model_dump(exclude_unset=True))
@@ -284,8 +375,8 @@ def get_candidate(candidate_id: str, svc: HRToolService = Depends(tools)) -> dic
 
 
 @app.get("/api/jds")
-def list_jds(svc: HRToolService = Depends(tools)) -> dict[str, Any]:
-    return svc.list_job_descriptions()
+def list_jds(include_archived: bool = False, full: bool = False, svc: HRToolService = Depends(tools)) -> dict[str, Any]:
+    return svc.list_job_descriptions(include_archived=include_archived, full=full)
 
 
 @app.get("/api/jds/{jd_id}/matches")

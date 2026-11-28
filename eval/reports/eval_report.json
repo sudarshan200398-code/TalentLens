@@ -22,7 +22,7 @@
       "outcomes": {
         "created": 30
       },
-      "seconds": 1.27
+      "seconds": 1.31
     },
     "matching": {
       "jds": 7,
@@ -55,35 +55,35 @@
       "per_tool": {
         "search_candidates": {
           "success_rate": 1.0,
-          "p95_ms": 22.1
+          "p95_ms": 23.1
         },
         "get_candidate": {
           "success_rate": 1.0,
-          "p95_ms": 20.9
+          "p95_ms": 25.1
         },
         "list_candidates": {
           "success_rate": 1.0,
-          "p95_ms": 26.3
+          "p95_ms": 28.7
         },
         "candidate_stats": {
           "success_rate": 1.0,
-          "p95_ms": 17.5
+          "p95_ms": 24.8
         },
         "list_job_descriptions": {
           "success_rate": 1.0,
-          "p95_ms": 4.4
+          "p95_ms": 4.3
         },
         "match_candidates_to_jd": {
           "success_rate": 1.0,
-          "p95_ms": 22.1
+          "p95_ms": 21.7
         },
         "match_jd_text": {
           "success_rate": 1.0,
-          "p95_ms": 20.9
+          "p95_ms": 23.8
         },
         "send_teams_notification": {
           "success_rate": 1.0,
-          "p95_ms": 3.7
+          "p95_ms": 3.4
         }
       }
     },

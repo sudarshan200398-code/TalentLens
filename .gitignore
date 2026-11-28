@@ -9,3 +9,4 @@ data/tracker/*.lock
 eval/reports/human_review.csv
 frontend/node_modules/
 data/sharepoint_inbox/
+data/resume_store/

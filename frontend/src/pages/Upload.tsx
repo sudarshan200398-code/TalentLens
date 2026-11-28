@@ -1,10 +1,13 @@
 import { DragEvent, useRef, useState } from "react";
 import { Link } from "react-router-dom";
-import { CheckCircle2, Cloud, Copy, FileText, Loader2, Lock, RefreshCw, ShieldAlert, UploadCloud, X, XCircle } from "lucide-react";
+import { CheckCircle2, Cloud, Copy, FileText, Loader2, Lock, RefreshCw, ShieldAlert, UploadCloud, UserPlus, X, XCircle } from "lucide-react";
 import { api, IngestResult, SyncResponse } from "../lib/api";
 import { can, useRole } from "../lib/role";
 import { Chip, Empty, PageHeader, cx } from "../components/ui";
 import { useToast } from "../components/Toast";
+import ManualProfile from "../components/ManualProfile";
+
+const MANUAL_OK = /scanned|no candidate details|unreadable|empty|not a valid/i;
 
 const OUTCOME: Record<string, { label: string; tone: "green" | "brand" | "amber" | "red"; icon: typeof CheckCircle2 }> = {
   created: { label: "Added", tone: "green", icon: CheckCircle2 },
@@ -26,6 +29,7 @@ export default function Upload() {
   const input = useRef<HTMLInputElement>(null);
   const [syncing, setSyncing] = useState(false);
   const [sync, setSync] = useState<SyncResponse | null>(null);
+  const [manualFor, setManualFor] = useState<string | null>(null);
 
   const add = (list: FileList | null) => {
     if (!list) return;
@@ -143,6 +147,8 @@ export default function Upload() {
                     {r.warnings?.filter((w) => w.startsWith("prompt_injection") || w.includes("hidden")).length || r.profile?.risk_flags?.some((f) => f === "prompt_injection" || f === "hidden_text") ? <Chip tone="amber">Flagged for review</Chip> : null}
                     <Chip tone={o.tone}>{o.label}</Chip>
                     {r.candidate_id && <Link className="text-sm font-medium text-brand-600 hover:underline" to={`/candidates/${r.candidate_id}`}>Open</Link>}
+                    {!r.candidate_id && (r.outcome || r.status) === "rejected" && MANUAL_OK.test(r.error || "") && (
+                      <button className="btn-outline !px-3 !py-1.5 text-xs" onClick={() => setManualFor(r.file_name)}><UserPlus className="h-3.5 w-3.5" />Create profile manually</button>)}
                   </div>
                 </li>
               );
@@ -150,6 +156,8 @@ export default function Upload() {
           </ul>
         </div>
       )}
+      {manualFor && <ManualProfile sourceFile={manualFor} onClose={() => setManualFor(null)}
+        onCreated={(id, name) => { setResults((rs) => rs.map((x) => x.file_name === manualFor ? { ...x, status: "ok", outcome: "created", candidate_id: id, full_name: name, error: undefined } : x)); setManualFor(null); }} />}
     </>
   );
 }

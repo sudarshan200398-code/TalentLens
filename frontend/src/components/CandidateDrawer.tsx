@@ -1,9 +1,11 @@
 import { useEffect, useState } from "react";
-import { Award, Briefcase, FileText, GraduationCap, Loader2, Lock, Mail, MapPin, Pencil, Phone, Plus, Save, Trash2, X } from "lucide-react";
+import { Award, Briefcase, Download, Eye, FileText, GraduationCap, Loader2, Lock, Mail, MapPin, Pencil, Phone, Plus, Save, Trash2, X } from "lucide-react";
 import { api, CandidateDetail, STATUSES } from "../lib/api";
 import { can, useRole } from "../lib/role";
 import { useAsync } from "../lib/useAsync";
-import { Avatar, Bar, Chip, ErrorNote, RiskFlags, Spinner, StatusBadge } from "./ui";
+import { Avatar, Bar, Chip, ErrorNote, Modal, Spinner, StatusBadge, cx } from "./ui";
+import ReviewPanel from "./ReviewPanel";
+import HistoryTimeline from "./HistoryTimeline";
 import { useToast } from "./Toast";
 
 type Edu = { degree: string; field?: string; institution?: string; year?: number | string };
@@ -85,7 +87,42 @@ function EditProfile({ c, onCancel, onSaved }: { c: CandidateDetail; onCancel: (
   );
 }
 
-export default function CandidateDrawer({ id, onClose, onChanged }: { id: string; onClose: () => void; onChanged: () => void }) {
+/** Opens the original resume: PDFs in an inline preview, Word files as a download. */
+function ResumeButton({ c }: { c: CandidateDetail }) {
+  const toast = useToast();
+  const [busy, setBusy] = useState(false);
+  const [preview, setPreview] = useState<{ url: string; name: string } | null>(null);
+  useEffect(() => () => { if (preview) URL.revokeObjectURL(preview.url); }, [preview]);
+  const files = c.source_files.filter((f) => /\.(pdf|docx)$/i.test(f));
+  const latest = files[files.length - 1];
+  if (!latest) return null;
+  const isPdf = /\.pdf$/i.test(latest);
+  const open = async () => {
+    setBusy(true);
+    try {
+      if (!isPdf) { await api.download(`/api/candidates/${c.candidate_id}/resume`, latest); return; }
+      const r = await fetch(`/api/candidates/${c.candidate_id}/resume`, { credentials: "same-origin" });
+      if (!r.ok) { let m = "The original file is not available."; try { m = (await r.json()).detail || m; } catch { /* not json */ } throw new Error(m); }
+      const blob = await r.blob();
+      setPreview({ url: URL.createObjectURL(new Blob([blob], { type: "application/pdf" })), name: latest });
+    } catch (e) { toast((e as Error).message, "error"); } finally { setBusy(false); }
+  };
+  return (
+    <>
+      <button className="btn-outline !px-3 !py-1.5 text-xs" onClick={open} disabled={busy}>
+        {busy ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : isPdf ? <Eye className="h-3.5 w-3.5" /> : <Download className="h-3.5 w-3.5" />}
+        {isPdf ? "View original resume" : "Download original resume"}</button>
+      {preview && (
+        <Modal wide title={preview.name} subtitle="Original file as uploaded" onClose={() => setPreview(null)}
+          footer={<a className="btn-outline" href={preview.url} download={preview.name}><Download className="h-4 w-4" />Download</a>}>
+          <iframe title={`Resume ${preview.name}`} src={preview.url} className="h-[70vh] w-full rounded-xl border border-slate-200 dark:border-slate-700" />
+        </Modal>
+      )}
+    </>
+  );
+}
+
+export default function CandidateDrawer({ id, onClose, onChanged, onOpen }: { id: string; onClose: () => void; onChanged: () => void; onOpen?: (id: string) => void }) {
   const { role } = useRole();
   const toast = useToast();
   const { data, loading, error, reload } = useAsync(() => api.get<{ status: string; candidate: CandidateDetail; error?: string }>(`/api/candidates/${id}`), [id, role]);
@@ -93,7 +130,8 @@ export default function CandidateDrawer({ id, onClose, onChanged }: { id: string
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [reason, setReason] = useState("");
   const [editing, setEditing] = useState(false);
-  useEffect(() => setEditing(false), [id]);
+  const [tab, setTab] = useState<"profile" | "history">("profile");
+  useEffect(() => { setEditing(false); setTab("profile"); }, [id]);
 
   useEffect(() => { const k = (e: KeyboardEvent) => e.key === "Escape" && onClose(); window.addEventListener("keydown", k); return () => window.removeEventListener("keydown", k); }, [onClose]);
 
@@ -133,7 +171,15 @@ export default function CandidateDrawer({ id, onClose, onChanged }: { id: string
                 {can.write(role) && !editing && <button className="btn-outline shrink-0 !px-3 !py-1.5" onClick={() => setEditing(true)}><Pencil className="h-4 w-4" />Edit profile</button>}
               </div>
               {editing && <EditProfile c={c} onCancel={() => setEditing(false)} onSaved={() => { setEditing(false); reload(); onChanged(); }} />}
-              {c.risk_flags.length > 0 && <div className="mt-4 rounded-xl bg-amber-50 p-3 text-sm text-amber-800 dark:bg-amber-500/10 dark:text-amber-200"><RiskFlags flags={c.risk_flags} /><p className="mt-2 text-xs">Review this resume manually before progressing the candidate.</p></div>}
+
+              <div className="mt-5 flex gap-1 border-b border-slate-100 dark:border-slate-800" role="tablist">
+                {(["profile", "history"] as const).map((t) => (
+                  <button key={t} role="tab" aria-selected={tab === t} onClick={() => setTab(t)}
+                    className={cx("-mb-px border-b-2 px-3 py-2 text-sm font-medium capitalize transition", tab === t ? "border-brand-600 text-brand-700 dark:text-brand-200" : "border-transparent text-slate-500 hover:text-slate-700 dark:hover:text-slate-300")}>{t}</button>
+                ))}
+              </div>
+              {tab === "history" ? <div className="mt-4"><HistoryTimeline id={c.candidate_id} version={c.version} /></div> : <>
+              <ReviewPanel c={c} canResolve={can.write(role)} onResolved={(newId) => { onChanged(); if (newId && newId !== c.candidate_id && onOpen) onOpen(newId); else reload(); }} />
 
               <div className="mt-5 grid gap-2 text-sm sm:grid-cols-2">
                 <div className="flex items-center gap-2 text-slate-600 dark:text-slate-300"><Mail className="h-4 w-4 text-slate-400" />{c.email || "-"}</div>
@@ -174,6 +220,7 @@ export default function CandidateDrawer({ id, onClose, onChanged }: { id: string
                 <div className="flex items-center justify-between text-xs text-slate-500"><span>Extraction confidence</span><span className="font-semibold">{Math.round(c.extraction_confidence * 100)}%</span></div>
                 <div className="mt-2"><Bar value={c.extraction_confidence} color="bg-emerald-500" /></div>
                 <div className="mt-3 flex flex-wrap gap-2 text-xs text-slate-500">{c.source_files.map((f) => <span key={f} className="flex items-center gap-1"><FileText className="h-3 w-3" />{f}</span>)}</div>
+                {can.write(role) && <div className="mt-3"><ResumeButton c={c} /></div>}
               </section>
 
               {can.write(role) && (
@@ -186,6 +233,7 @@ export default function CandidateDrawer({ id, onClose, onChanged }: { id: string
                   )}
                 </div>
               )}
+              </>}
             </>
           )}
         </div>

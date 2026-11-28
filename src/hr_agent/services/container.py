@@ -16,6 +16,7 @@ from ..search.search_service import CandidateSearchService
 from ..security.approvals import ApprovalStore
 from ..security.audit import AuditLogger
 from .ingestion import IngestionService
+from .resume_store import ResumeStore
 
 
 @dataclass
@@ -52,7 +53,11 @@ class Container:
 
     @cached_property
     def ingestion(self) -> IngestionService:
-        return IngestionService(self.repository, self.notifier, self.audit, self.loader, RuleBasedExtractor())
+        return IngestionService(self.repository, self.notifier, self.audit, self.loader, RuleBasedExtractor(), store=self.resume_store)
+
+    @cached_property
+    def resume_store(self) -> ResumeStore:
+        return ResumeStore(self.settings.resume_store_dir, self.settings.resume_lookup_dirs)
 
     @cached_property
     def search(self) -> CandidateSearchService:

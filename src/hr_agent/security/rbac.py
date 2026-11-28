@@ -29,6 +29,7 @@ class Permission(str, Enum):
     NOTIFY_SEND = "notify:send"
     AUDIT_READ = "audit:read"
     APPROVAL_DECIDE = "approval:decide"
+    JD_MANAGE = "jd:manage"
 
 
 ROLE_PERMISSIONS: dict[Role, frozenset[Permission]] = {
@@ -36,7 +37,7 @@ ROLE_PERMISSIONS: dict[Role, frozenset[Permission]] = {
     Role.RECRUITER: frozenset({
         Permission.CANDIDATE_READ, Permission.CANDIDATE_READ_CONTACT, Permission.CANDIDATE_WRITE,
         Permission.CANDIDATE_DELETE,  # request only: every delete is approval-gated by an HR admin
-        Permission.RESUME_INGEST, Permission.MATCH_RUN, Permission.NOTIFY_SEND,
+        Permission.RESUME_INGEST, Permission.MATCH_RUN, Permission.NOTIFY_SEND, Permission.JD_MANAGE,
     }),
     Role.HIRING_MANAGER: frozenset({Permission.CANDIDATE_READ, Permission.MATCH_RUN}),
     Role.VIEWER: frozenset({Permission.CANDIDATE_READ}),
@@ -63,6 +64,15 @@ APP_ACTION_PERMISSIONS: dict[str, Permission] = {
     "export_candidates": Permission.CANDIDATE_READ,
     "update_candidate_profile": Permission.CANDIDATE_WRITE,
     "sync_resume_source": Permission.RESUME_INGEST,
+    "bulk_update_status": Permission.CANDIDATE_WRITE,
+    "get_candidate_review": Permission.CANDIDATE_READ,
+    "resolve_candidate_flag": Permission.CANDIDATE_WRITE,
+    "create_candidate_manual": Permission.RESUME_INGEST,
+    "get_candidate_history": Permission.CANDIDATE_READ,
+    "get_candidate_resume": Permission.CANDIDATE_READ_CONTACT,  # resumes carry contact details
+    "create_job_description": Permission.JD_MANAGE,
+    "update_job_description": Permission.JD_MANAGE,
+    "archive_job_description": Permission.JD_MANAGE,
 }
 
 # Critical tools: executed only after a human with approval:decide approves.

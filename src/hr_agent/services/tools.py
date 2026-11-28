@@ -36,6 +36,7 @@ from ..security.rbac import (
     Principal,
     authorize_tool,
 )
+from ..repository.base import change_context, note_change
 from .container import Container
 
 log = get_logger("tools")
@@ -55,7 +56,8 @@ def tool_guard(func: Callable[..., dict[str, Any]]) -> Callable[..., dict[str, A
         with metrics.timer(f"tool.{name}"):
             try:
                 authorize_tool(p, name)
-                result = func(self, *args, **kwargs)
+                with change_context(name, p.user_id, p.role.value):
+                    result = func(self, *args, **kwargs)
                 outcome = result.get("status", "ok")
                 metrics.incr(f"tool.{name}.success")
             except AuthorizationError as exc:
@@ -63,6 +65,10 @@ def tool_guard(func: Callable[..., dict[str, Any]]) -> Callable[..., dict[str, A
                 metrics.incr("guardrail.rbac.denied")
                 self.c.audit.record(p.user_id, p.role.value, name, "denied", {"reason": str(exc)})
                 return {"status": "denied", "error": str(exc)}
+            except LookupError as exc:
+                metrics.incr(f"tool.{name}.not_found")
+                self.c.audit.record(p.user_id, p.role.value, name, "not_found", {"id": str(exc)[:60]})
+                return {"status": "not_found", "error": f"Not found: {str(exc)[:60]}"}
             except (ToolInputError, ProtectedAttributeError, ApprovalError, ValueError) as exc:
                 metrics.incr(f"tool.{name}.invalid")
                 self.c.audit.record(p.user_id, p.role.value, name, "invalid_input", {"reason": str(exc)[:200]})
@@ -172,10 +178,13 @@ class HRToolService:
         return {"status": "ok", "total_candidates": len(items), "by_status": by_status, "top_skills": dict(top), "flagged_for_review": flagged}
 
     @tool_guard
-    def list_job_descriptions(self) -> dict[str, Any]:
+    def list_job_descriptions(self, include_archived: bool = False, full: bool = False) -> dict[str, Any]:
+        jobs = [j for j in self.c.jds.list() if include_archived or j.status != "archived"]
+        if full:  # web app: everything needed to edit a JD
+            return {"status": "ok", "jobs": [j.model_dump() for j in jobs]}
         return {"status": "ok", "jobs": [{"jd_id": j.jd_id, "title": j.title, "location": j.location,
                                            "min_experience_years": j.min_experience_years, "required_skills": j.required_skills}
-                                          for j in self.c.jds.list()]}
+                                          for j in jobs]}
 
     # -- matching -------------------------------------------------------------------------------
     @tool_guard
@@ -235,7 +244,9 @@ class HRToolService:
             if not p:
                 missing.append(cid)
                 continue
+            old = p.status.value
             p.status = CandidateStatus(status)
+            note_change(stage_from=old, stage_to=status)
             self.c.repository.upsert(p)
             updated.append(cid)
             if p.status in (CandidateStatus.SHORTLISTED, CandidateStatus.OFFER, CandidateStatus.HIRED):
@@ -295,6 +306,7 @@ class HRToolService:
         updated, changed = apply_profile_changes(p, changes, self.c.repository.list_all())
         if not changed:
             return {"status": "ok", "candidate_id": cid, "changed_fields": [], "candidate": self._view(p.model_dump(mode="json"), full=True)}
+        note_change(changed_fields=changed)
         self.c.repository.upsert(updated)
         self.c.audit.record(self.principal.user_id, self.principal.role.value, "update_candidate_profile:fields", "ok",
                             {"candidate_id": cid, "changed_fields": changed, "version": updated.version})
@@ -306,6 +318,186 @@ class HRToolService:
         from .sync import ResumeSync
 
         return ResumeSync(self.c).run(self)
+
+    # -- phase 2: review, history, files, manual entry, job descriptions --------------------------
+    @tool_guard
+    def bulk_update_status(self, candidate_ids: list[str], status: str, note: str = "") -> dict[str, Any]:
+        """Web bulk action: same rules as update_candidate_status (more than 5 needs HR admin approval)."""
+        if not isinstance(candidate_ids, list) or not candidate_ids:
+            raise ToolInputError("Select at least one candidate")
+        if len(candidate_ids) > 100:
+            raise ToolInputError("At most 100 candidates per bulk change")
+        ids = list(dict.fromkeys(_check_id(c) for c in candidate_ids))
+        try:
+            st = CandidateStatus(status.title() if status.lower() != "on hold" else "On Hold")
+        except ValueError as exc:
+            raise ToolInputError(f"Unknown stage '{status}'") from exc
+        if len(ids) > BULK_STATUS_THRESHOLD:
+            return self._request_approval("update_candidate_status", {"candidate_ids": ids, "status": st.value, "note": note[:200]},
+                                          f"Bulk stage change of {len(ids)} candidates to {st.value}")
+        return self._do_update_status(ids, st.value)
+
+    def _review_reasons(self, cid: str) -> list[str]:
+        """Warnings recorded when the resume was read (from the audit log)."""
+        reasons: list[str] = []
+        for e in self.c.audit.read(5000):
+            d = e.get("details") or {}
+            if e.get("action") == "ingest_resume" and d.get("candidate_id") == cid:
+                reasons = [w for w in d.get("warnings") or [] if isinstance(w, str)]
+        return reasons
+
+    @tool_guard
+    def get_candidate_review(self, candidate_id: str) -> dict[str, Any]:
+        cid = _check_id(candidate_id)
+        p = self.c.repository.get(cid)
+        if not p:
+            raise LookupError(cid)
+        explain = {"prompt_injection": "The resume contains text that tries to instruct the AI (for example, to rank this person first).",
+                   "hidden_text": "The file has hidden text (tiny, white or off-page) that a reader would not see.",
+                   "low_confidence": f"Only {p.extraction_confidence:.0%} of the profile could be read reliably. Check the fields against the resume."}
+        flags, duplicates = [], []
+        for f in p.risk_flags:
+            if f.startswith("possible_duplicate_of:"):
+                other = self.c.repository.get(f.split(":", 1)[1])
+                duplicates.append({"flag": f, "candidate_id": f.split(":", 1)[1],
+                                   "candidate": self._view(other.model_dump(mode="json"), full=True) if other else None})
+            else:
+                flags.append({"flag": f, "explanation": explain.get(f, "Flagged for manual review.")})
+        return {"status": "ok", "candidate_id": cid, "flags": flags, "duplicates": duplicates,
+                "reasons": self._review_reasons(cid), "extraction_confidence": p.extraction_confidence}
+
+    @tool_guard
+    def resolve_candidate_flag(self, candidate_id: str, action: str, flag: str | None = None,
+                               target_candidate_id: str | None = None, note: str = "") -> dict[str, Any]:
+        cid = _check_id(candidate_id)
+        p = self.c.repository.get(cid)
+        if not p:
+            raise LookupError(cid)
+        note = (note or "")[:200]
+        if note and detect_prompt_injection(note).is_injection:
+            raise ToolInputError("The note contains text that looks like instructions to the assistant")
+        if action == "clear_flag":
+            review = [f for f in p.risk_flags if not f.startswith("possible_duplicate_of:")]
+            cleared = [f for f in review if flag in (None, "", f)]
+            if not cleared:
+                raise ToolInputError("There is no review flag to clear on this candidate")
+            p.risk_flags = [f for f in p.risk_flags if f not in cleared]
+            note_change(resolution="clear_flag", cleared=cleared, note=note)
+            self.c.repository.upsert(p)
+            return {"status": "ok", "action": action, "candidate_id": cid, "cleared": cleared}
+        if action == "mark_distinct":
+            dups = [f for f in p.risk_flags if f.startswith("possible_duplicate_of:")]
+            if target_candidate_id:
+                dups = [f for f in dups if f.endswith(_check_id(target_candidate_id))]
+            if not dups:
+                raise ToolInputError("This candidate is not flagged as a possible duplicate")
+            p.risk_flags = [f for f in p.risk_flags if f not in dups]
+            note_change(resolution="mark_distinct", distinct_from=[d.split(":", 1)[1] for d in dups], note=note)
+            self.c.repository.upsert(p)
+            return {"status": "ok", "action": action, "candidate_id": cid, "distinct_from": [d.split(":", 1)[1] for d in dups]}
+        if action == "merge_into":
+            from .dedup import merge_profiles
+
+            tid = _check_id(target_candidate_id or "")
+            if tid == cid:
+                raise ToolInputError("A candidate cannot be merged into itself")
+            target = self.c.repository.get(tid)
+            if not target:
+                raise LookupError(tid)
+            merged = merge_profiles(target, p)
+            merged.candidate_id = tid
+            merged.status = target.status
+            merged.risk_flags = [f for f in merged.risk_flags if f not in (f"possible_duplicate_of:{tid}", f"possible_duplicate_of:{cid}")]
+            note_change(resolution="merge_into", merged_from=cid, merged_into=tid, note=note)
+            saved = self.c.repository.upsert(merged)
+            self.c.repository.delete(cid)
+            self.c.resume_store.move_all(cid, tid)
+            self.c.notifier.send(NotificationEvent("duplicate_detected", f"Profiles merged: {saved.full_name}",
+                                                   {"candidate_id": tid, "merged_from": cid, "version": str(saved.version),
+                                                    "by": self.principal.display_name or self.principal.user_id}))
+            return {"status": "ok", "action": action, "candidate_id": tid, "merged_from": cid, "version": saved.version}
+        raise ToolInputError("action must be clear_flag, mark_distinct or merge_into")
+
+    @tool_guard
+    def create_candidate_manual(self, fields: dict[str, Any], source_file: str | None = None) -> dict[str, Any]:
+        from .dedup import DuplicateDetector
+        from .profile_edit import build_manual_profile
+
+        others = self.c.repository.list_all()
+        profile = build_manual_profile(fields, others, source_file)
+        if self.c.repository.get(profile.candidate_id):
+            return {"status": "duplicate", "candidate_id": profile.candidate_id,
+                    "error": "A candidate with this email or phone already exists. Open that profile to update it."}
+        match = DuplicateDetector().find(profile, others)
+        if match and match.strength == "definite":
+            return {"status": "duplicate", "candidate_id": match.candidate.candidate_id,
+                    "error": f"This looks like {match.candidate.full_name} (same {match.reason}). Open that profile to update it."}
+        if match:
+            profile.risk_flags.append(f"possible_duplicate_of:{match.candidate.candidate_id}")
+        note_change(manual_entry=True, source_file=source_file or "")
+        saved = self.c.repository.upsert(profile)
+        self.c.notifier.send(NotificationEvent("resume_processed", f"Profile added manually: {saved.full_name}",
+                                               {"candidate_id": saved.candidate_id, "source": saved.source_files[0],
+                                                "by": self.principal.display_name or self.principal.user_id}))
+        return {"status": "ok", "outcome": "possible_duplicate" if match else "created", "candidate_id": saved.candidate_id,
+                "full_name": saved.full_name, "duplicate_of": match.candidate.candidate_id if match else None}
+
+    @tool_guard
+    def get_candidate_history(self, candidate_id: str) -> dict[str, Any]:
+        cid = _check_id(candidate_id)
+        if not self.c.repository.get(cid):
+            raise LookupError(cid)
+        history = getattr(self.c.repository, "history", lambda _cid: [])(cid)
+        merged_from = [h for h in self._all_history_merging_into(cid)]
+        return {"status": "ok", "candidate_id": cid, "entries": sorted(history + merged_from, key=lambda h: str(h.get("ts")))}
+
+    def _all_history_merging_into(self, cid: str) -> list[dict[str, Any]]:
+        """Rows of profiles that were merged into this one, so the timeline shows where data came from."""
+        repo = self.c.repository
+        if not hasattr(repo, "history"):
+            return []
+        out = []
+        for e in self.c.audit.read(5000):
+            d = e.get("details") or {}
+            if e.get("action") == "resolve_candidate_flag" and str(d.get("args", {}).get("target_candidate_id", "")) == cid:
+                src = str(d.get("args", {}).get("candidate_id", ""))
+                if src:
+                    out += [h | {"from_candidate": src} for h in repo.history(src) if h.get("action") != "delete"]
+        return out
+
+    @tool_guard
+    def get_candidate_resume(self, candidate_id: str, file_name: str | None = None) -> dict[str, Any]:
+        from .resume_store import media_type
+
+        cid = _check_id(candidate_id)
+        p = self.c.repository.get(cid)
+        if not p:
+            raise LookupError(cid)
+        path = self.c.resume_store.find(cid, p.source_files, file_name)
+        if not path:
+            return {"status": "not_found", "error": "The original file is not available for this candidate."}
+        return {"status": "ok", "path": str(path), "file_name": path.name, "media_type": media_type(path)}
+
+    @tool_guard
+    def create_job_description(self, fields: dict[str, Any]) -> dict[str, Any]:
+        from .jd_admin import JDAdmin
+
+        jd = JDAdmin(self.c.jds).create(fields, self.principal.user_id)
+        return {"status": "ok", "jd": jd.model_dump()}
+
+    @tool_guard
+    def update_job_description(self, jd_id: str, fields: dict[str, Any]) -> dict[str, Any]:
+        from .jd_admin import JDAdmin
+
+        jd, changed = JDAdmin(self.c.jds).update(jd_id, fields)
+        return {"status": "ok", "jd": jd.model_dump(), "changed_fields": changed}
+
+    @tool_guard
+    def archive_job_description(self, jd_id: str, archived: bool = True) -> dict[str, Any]:
+        from .jd_admin import JDAdmin
+
+        jd = JDAdmin(self.c.jds).set_status(jd_id, "archived" if archived else "open")
+        return {"status": "ok", "jd": jd.model_dump()}
 
     # -- approvals ----------------------------------------------------------------------------------
     def _request_approval(self, tool: str, args: dict[str, Any], reason: str) -> dict[str, Any]:
@@ -328,13 +520,18 @@ class HRToolService:
         self.c.audit.record(self.principal.user_id, self.principal.role.value, "decide_approval", req.status, {"approval_id": approval_id, "tool": req.tool_name})
         if not approve:
             return {"status": "rejected", "approval_id": approval_id}
-        if req.tool_name == "delete_candidate":
-            ok = self.c.repository.delete(req.arguments["candidate_id"])
-            result: dict[str, Any] = {"status": "ok", "deleted": ok, "candidate_id": req.arguments["candidate_id"]}
-        elif req.tool_name == "update_candidate_status":
-            result = self._do_update_status(req.arguments["candidate_ids"], req.arguments["status"])
-        else:
-            result = {"status": "error", "error": f"no executor for {req.tool_name}"}
+        with change_context(f"approved:{req.tool_name}", self.principal.user_id, self.principal.role.value):
+            note_change(approval_id=approval_id, requested_by=req.requested_by)
+            if req.tool_name == "delete_candidate":
+                cid = req.arguments["candidate_id"]
+                ok = self.c.repository.delete(cid)
+                if ok:
+                    self.c.resume_store.delete_all(cid)  # the stored original resume goes with the record
+                result: dict[str, Any] = {"status": "ok", "deleted": ok, "candidate_id": cid}
+            elif req.tool_name == "update_candidate_status":
+                result = self._do_update_status(req.arguments["candidate_ids"], req.arguments["status"])
+            else:
+                result = {"status": "error", "error": f"no executor for {req.tool_name}"}
         self.c.approvals.mark_executed(approval_id, result)
         self.c.audit.record(self.principal.user_id, self.principal.role.value, f"execute_approved:{req.tool_name}", result["status"], {"approval_id": approval_id})
         return result

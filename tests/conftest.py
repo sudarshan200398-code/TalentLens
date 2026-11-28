@@ -29,6 +29,11 @@ def make_settings(tmp: Path, monkeypatch: pytest.MonkeyPatch) -> Settings:
     monkeypatch.setenv("HR_LLM_PROVIDER", "local")
     monkeypatch.setenv("HR_DEV_AUTH", "true")  # header auth for API tests; JWT login is tested separately
     monkeypatch.setenv("HR_SYNC_INBOX", str(tmp / "sharepoint_inbox"))
+    monkeypatch.setenv("HR_RESUME_STORE", str(tmp / "resume_store"))
+    jd_dir = tmp / "jds"
+    if not jd_dir.exists():
+        shutil.copytree(DATA / "jds", jd_dir)
+    monkeypatch.setenv("HR_JD_DIR", str(jd_dir))
     return Settings()
 
 

@@ -12,10 +12,11 @@ from ..notifications.notifiers import NotificationEvent, Notifier
 from ..observability.logging_setup import get_logger
 from ..observability.metrics import metrics
 from ..parsing.document_loader import DocumentError, DocumentLoader
-from ..repository.base import CandidateRepository
+from ..repository.base import CandidateRepository, note_change
 from ..security.audit import AuditLogger
 from ..security.guardrails import detect_prompt_injection
 from .dedup import DuplicateDetector, merge_profiles
+from .resume_store import ResumeStore
 
 log = get_logger("ingestion")
 
@@ -29,6 +30,7 @@ class IngestionService:
         loader: DocumentLoader | None = None,
         extractor: ProfileExtractor | None = None,
         dedup: DuplicateDetector | None = None,
+        store: ResumeStore | None = None,
     ):
         self.repo = repository
         self.notifier = notifier
@@ -36,6 +38,7 @@ class IngestionService:
         self.loader = loader or DocumentLoader()
         self.extractor = extractor or RuleBasedExtractor()
         self.dedup = dedup or DuplicateDetector()
+        self.store = store
 
     def ingest(self, data: bytes, file_name: str, actor: str = "system", role: str = "system") -> IngestionResult:
         metrics.incr("ingest.received")
@@ -71,10 +74,12 @@ class IngestionService:
             profile.risk_flags.append("hidden_text")
         if profile.extraction_confidence < 0.5:
             warnings.append("low_extraction_confidence")
+            profile.risk_flags.append("low_confidence")
         if not (profile.email or profile.phone):
             warnings.append("no_contact_identifier")
 
         match = self.dedup.find(profile, self.repo.list_all())
+        note_change(file=file_name, **({"matched": match.candidate.candidate_id, "match_reason": match.reason} if match else {}))
         if match and match.strength == "definite":
             merged = merge_profiles(match.candidate, profile)
             merged.candidate_id = match.candidate.candidate_id
@@ -105,6 +110,11 @@ class IngestionService:
             self._notify("injection_flagged", f"Suspicious instructions found in resume: {file_name}",
                          {"candidate_id": saved.candidate_id, "categories": ", ".join(verdict.categories)}, "critical")
         res.profile = saved.model_dump(mode="json", exclude={"email", "phone", "linkedin"})
+        if self.store:
+            try:
+                self.store.save(saved.candidate_id, file_name, data)
+            except OSError as exc:
+                log.warning("could not keep original resume", extra={"fields": {"error": type(exc).__name__}})
         return res
 
     def _notify(self, event_type: str, title: str, facts: dict[str, str], severity: str = "info") -> None:

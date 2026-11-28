@@ -75,6 +75,16 @@ export interface MatchResult {
   breakdown: Record<"skills" | "experience" | "education" | "location" | "certifications" | "semantic", number>;
 }
 export interface Job { jd_id: string; title: string; location?: string; min_experience_years: number; required_skills: string[] }
+export interface JobFull extends Job {
+  department?: string | null; remote_ok: boolean; max_experience_years?: number | null; preferred_skills: string[];
+  certifications: string[]; min_education_level: number; description: string; status: "open" | "archived"; created_by?: string | null; updated_at?: string | null;
+}
+export interface HistoryEntry { ts: string; candidate_id: string; action: string; version?: number | null; source?: string; operation?: string; actor?: string; role?: string; details: Record<string, unknown>; from_candidate?: string }
+export interface Review {
+  status: string; error?: string; candidate_id: string; extraction_confidence: number; reasons: string[];
+  flags: { flag: string; explanation: string }[];
+  duplicates: { flag: string; candidate_id: string; candidate: CandidateDetail | null }[];
+}
 export interface Suggestion { candidate_id: string; name: string; current_role?: string | null; stage: string; location?: string | null; score: number }
 export interface SyncResponse {
   status: string; error?: string; source?: string; source_label?: string;

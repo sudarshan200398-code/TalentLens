@@ -114,7 +114,17 @@ class Settings:
 
     @property
     def jd_dir(self) -> Path:
-        return self.data_dir / "jds"
+        return Path(_env("HR_JD_DIR", str(self.data_dir / "jds")))  # type: ignore[arg-type]
+
+    @property
+    def resume_store_dir(self) -> Path:
+        """Where original uploaded resume files are kept for preview / download."""
+        return Path(_env("HR_RESUME_STORE", str(self.data_dir / "resume_store")))  # type: ignore[arg-type]
+
+    @property
+    def resume_lookup_dirs(self) -> list[Path]:
+        """Folders searched for a resume that was ingested before files were stored (sample data)."""
+        return [self.data_dir / "resumes", self.data_dir / "edge_cases", self.sync_inbox_dir]
 
     @property
     def graph_enabled(self) -> bool:
