@@ -16,8 +16,6 @@ Authentication:
 from __future__ import annotations
 
 import base64
-import json
-import re
 import secrets
 from collections import OrderedDict
 import os
@@ -51,9 +49,6 @@ app = FastAPI(title="HR Recruitment Intelligence Agent", version="0.2.0")
 _assistants: dict[tuple[str, str], HRAssistant] = {}
 _chat_sessions: dict[tuple[str, str], str] = {}
 _recent_replies: "OrderedDict[tuple[tuple[str, str], str], tuple[str, str]]" = OrderedDict()
-_ROOT = Path(__file__).resolve().parents[3]
-DESIGN_GUIDE = Path(os.getenv("HR_DESIGN_GUIDE", str(_ROOT / "docs" / "TalentLens-Design-Guide.html")))
-EVAL_REPORTS = Path(os.getenv("HR_EVAL_REPORTS", str(_ROOT / "eval" / "reports")))
 FRONTEND_DIST = Path(os.getenv("HR_FRONTEND_DIST", str(Path(__file__).resolve().parents[3] / "frontend" / "dist")))
 # Vite dev server only; production serves the built SPA from the same origin.
 app.add_middleware(CORSMiddleware, allow_origins=["http://localhost:5173", "http://127.0.0.1:5173"], allow_methods=["*"], allow_headers=["*"], allow_credentials=True)
@@ -516,37 +511,6 @@ def chat_feedback_summary(p: Principal = Depends(current_principal)) -> dict[str
 def run_match(body: MatchRequest, svc: HRToolService = Depends(tools)) -> dict[str, Any]:
     """Rank candidates for a stored JD (jd_id) or pasted text (jd_text), with optional custom weights."""
     return svc.run_match(jd_id=body.jd_id, jd_text=body.jd_text, top_k=body.top_k, weights=body.weights)
-
-
-@app.get("/api/eval/report")
-def eval_report(p: Principal = Depends(current_principal)) -> dict[str, Any]:
-    """Latest evaluation scorecard (gates and headline metrics) plus the Markdown report."""
-    md = EVAL_REPORTS / "eval_report.md"
-    js = EVAL_REPORTS / "eval_report.json"
-    if not md.exists() and not js.exists():
-        return {"status": "not_found", "error": "No evaluation report yet. Run `python -m eval.run_eval`."}
-    data: dict[str, Any] = {}
-    if js.exists():
-        try:
-            data = json.loads(js.read_text(encoding="utf-8"))
-        except ValueError:
-            data = {}
-    text = md.read_text(encoding="utf-8") if md.exists() else ""
-    m = re.search(r"Generated: ([^·\n]+)", text)
-    raw_gates = data.get("gates") or {}
-    gates = [{"metric": k, "value": v.get("value"), "threshold": v.get("threshold"), "pass": bool(v.get("pass"))}
-             for k, v in raw_gates.items()] if isinstance(raw_gates, dict) else []
-    return {"status": "ok", "generated": m.group(1).strip() if m else None, "gates": gates,
-            "results": {k: v for k, v in (data.get("results") or {}).items() if k != "agent"},
-            "markdown": text, "human_feedback": container.feedback.summary()}
-
-
-@app.get("/docs-guide", include_in_schema=False)
-def docs_guide(p: Principal = Depends(current_principal)):  # type: ignore[no-untyped-def]
-    """The design guide (architecture, security, evaluation) as one self-contained page."""
-    if not DESIGN_GUIDE.exists():
-        raise HTTPException(404, "Design guide not found")
-    return FileResponse(DESIGN_GUIDE, media_type="text/html", headers={"Cache-Control": "private, max-age=300"})
 
 
 @app.get("/api/candidates/search")

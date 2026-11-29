@@ -111,11 +111,23 @@ def test_match_weights_validation_and_rbac(client, index):
     assert client.post("/api/match", json={"jd_id": "JD-002"}, headers=VIEWER).json()["status"] == "denied"
 
 
-# ---------------- 10. design guide and eval report ----------------
-def test_design_guide_and_eval_report(client, index):
-    g = client.get("/docs-guide", headers=VIEWER)
-    assert g.status_code == 200 and "text/html" in g.headers["content-type"] and "TalentLens" in g.text
-    r = client.get("/api/eval/report", headers=VIEWER).json()
-    assert r["status"] == "ok" and r["markdown"].startswith("# Agent Evaluation Report")
-    assert r["gates"] and all({"metric", "value", "threshold", "pass"} <= set(g) for g in r["gates"])
-    assert "agent" not in r["results"] and "human_feedback" in r
+# ---------------- no developer pages in the production app ----------------
+def test_docs_and_eval_are_not_served_by_the_app(client):
+    assert client.get("/api/eval/report", headers=VIEWER).status_code == 404
+    r = client.get("/docs-guide", headers=VIEWER)
+    assert "TalentLens Design Guide" not in r.text
+
+
+def test_reset_empties_the_tracker_but_keeps_jds_and_users(settings, index):
+    from hr_agent.cli import main
+    from hr_agent.services.container import Container
+
+    assert Container(settings).repository.list_all()
+    Container(settings).users  # directory exists
+    Container(settings).audit.record("t", "recruiter", "test", "ok", {})
+    assert main(["reset"]) == 1  # needs --yes
+    assert Container(settings).repository.list_all()
+    assert main(["reset", "--yes"]) == 0
+    c = Container(settings)
+    assert c.repository.list_all() == []
+    assert c.jds.list() and c.users.get("2001002") and settings.audit_log_path.exists()

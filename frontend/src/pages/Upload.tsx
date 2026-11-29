@@ -118,12 +118,12 @@ export default function Upload() {
             )}
           </div>
           <div className="card p-5">
-            <h3 className="font-semibold">What happens on upload</h3>
-            <ol className="mt-3 space-y-2.5 text-sm text-slate-600 dark:text-slate-300">
-              {["File validated (type, magic bytes, size, macros)", "Text extracted, hidden text separated", "Scanned for prompt-injection attempts", "Profile extracted: contact, skills, experience, education", "Duplicates checked by email and phone", "Saved to the Excel tracker, Teams notified"].map((s, i) => (
-                <li key={s} className="flex gap-3"><span className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-brand-50 text-xs font-semibold text-brand-700 dark:bg-brand-500/15 dark:text-brand-200">{i + 1}</span>{s}</li>
+            <h3 className="font-semibold">Before you upload</h3>
+            <ul className="mt-3 space-y-2.5 text-sm text-slate-600 dark:text-slate-300">
+              {["PDF or Word (.docx) files, up to 25 at a time", "Each resume becomes a profile in the candidate tracker", "Sending a newer resume updates the same person's profile", "Possible duplicates and unusual files are flagged for review", "Scanned resumes without text can be entered manually"].map((s) => (
+                <li key={s} className="flex gap-3"><span className="mt-1.5 h-1.5 w-1.5 shrink-0 rounded-full bg-brand-500" />{s}</li>
               ))}
-            </ol>
+            </ul>
           </div>
         </div>
       </div>

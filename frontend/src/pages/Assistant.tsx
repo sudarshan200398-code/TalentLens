@@ -72,7 +72,7 @@ export default function Assistant() {
     <div className="flex h-[calc(100vh-8rem)] flex-col lg:h-[calc(100vh-7rem)]">
       <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
         <div><h1 className="text-2xl font-semibold tracking-tight">HR assistant</h1><p className="text-sm text-slate-500">Ask about candidates, roles and your pipeline. Answers come only from the tracker.</p></div>
-        <span className="inline-flex items-center gap-1.5 rounded-full bg-emerald-50 px-3 py-1 text-xs font-medium text-emerald-700 dark:bg-emerald-500/10 dark:text-emerald-300"><ShieldCheck className="h-3.5 w-3.5" />Guardrails on · acting as {roleLabel}</span>
+        <span className="inline-flex items-center gap-1.5 rounded-full bg-emerald-50 px-3 py-1 text-xs font-medium text-emerald-700 dark:bg-emerald-500/10 dark:text-emerald-300"><ShieldCheck className="h-3.5 w-3.5" />{roleLabel} access</span>
       </div>
       <div className="card flex min-h-0 flex-1 flex-col overflow-hidden">
         <div className="flex-1 space-y-5 overflow-y-auto p-4 sm:p-6">

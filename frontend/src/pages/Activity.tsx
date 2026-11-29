@@ -34,7 +34,7 @@ export default function Activity() {
         <section className="card p-6">
           <div className="flex items-center justify-between"><h2 className="font-semibold">Audit log</h2>
             {audit.data && <Chip tone={audit.data.chain_valid ? "green" : "red"}>{audit.data.chain_valid ? <><ShieldCheck className="h-3 w-3" />Chain verified</> : <><ShieldAlert className="h-3 w-3" />Tampering detected</>}</Chip>}</div>
-          {role !== "hr_admin" ? <Empty icon={<ShieldCheck className="h-6 w-6" />} title="HR admins only" text="The audit log needs the audit:read permission." /> : audit.loading ? <Spinner /> : (
+          {role !== "hr_admin" ? <Empty icon={<ShieldCheck className="h-6 w-6" />} title="HR admins only" text="Only HR admins can view the audit log." /> : audit.loading ? <Spinner /> : (
             <div className="mt-4 overflow-x-auto">
               <table className="w-full text-left text-xs">
                 <thead className="text-slate-500"><tr><th className="py-2 pr-3 font-medium">Time</th><th className="py-2 pr-3 font-medium">Actor</th><th className="py-2 pr-3 font-medium">Action</th><th className="py-2 font-medium">Outcome</th></tr></thead>

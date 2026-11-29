@@ -1,6 +1,6 @@
 import { ReactNode, useEffect, useState } from "react";
 import { NavLink, useLocation } from "react-router-dom";
-import { Bell, BookOpenText, Briefcase, UserCog, LayoutDashboard, LogOut, Menu, MessageSquareText, Moon, ShieldCheck, Sun, UploadCloud, Users, X } from "lucide-react";
+import { Bell, Briefcase, UserCog, LayoutDashboard, LogOut, Menu, MessageSquareText, Moon, ShieldCheck, Sun, UploadCloud, Users, X } from "lucide-react";
 import { ROLE_LABELS } from "../lib/api";
 import { canOpen, useAuth } from "../lib/role";
 import { Avatar, cx } from "./ui";
@@ -13,7 +13,6 @@ const NAV = [
   { to: "/assistant", label: "HR assistant", icon: MessageSquareText },
   { to: "/approvals", label: "Approvals", icon: ShieldCheck },
   { to: "/activity", label: "Activity", icon: Bell },
-  { to: "/design-eval", label: "Design & Eval", icon: BookOpenText },
   { to: "/users", label: "Users", icon: UserCog },
 ];
 
@@ -50,10 +49,6 @@ export default function Layout({ children }: { children: ReactNode }) {
           </NavLink>
         ))}
       </nav>
-      <div className="m-3 rounded-2xl bg-gradient-to-br from-brand-600 to-violet-700 p-4 text-white">
-        <div className="text-sm font-semibold">Microsoft Agent Framework</div>
-        <p className="mt-1 text-xs text-brand-100">Tools run through MCP with role-based guardrails and a full audit trail.</p>
-      </div>
     </div>
   );
 
@@ -73,8 +68,6 @@ export default function Layout({ children }: { children: ReactNode }) {
         <header className="sticky top-0 z-20 flex h-16 items-center gap-3 border-b border-slate-200 bg-white/80 px-4 backdrop-blur dark:border-slate-800 dark:bg-slate-950/80 sm:px-6">
           <button className="btn-ghost !p-2 lg:hidden" onClick={() => setOpen(true)} aria-label="Open menu"><Menu className="h-5 w-5" /></button>
           <div className="flex-1" />
-          <NavLink to="/design-eval" className={({ isActive }) => cx("btn-ghost !px-2.5 !py-2 text-sm", isActive && "text-brand-700 dark:text-brand-200")} title="Design guide and evaluation scorecard">
-            <BookOpenText className="h-5 w-5" /><span className="hidden sm:inline">Design &amp; Eval</span></NavLink>
           <button className="btn-ghost !p-2" onClick={() => setDark(!dark)} aria-label="Toggle theme">{dark ? <Sun className="h-5 w-5" /> : <Moon className="h-5 w-5" />}</button>
           <div className="flex min-w-0 items-center gap-3 border-l border-slate-200 pl-3 dark:border-slate-800">
             <Avatar name={user?.name || "User"} size="sm" />

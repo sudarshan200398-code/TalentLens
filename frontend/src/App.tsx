@@ -7,7 +7,6 @@ import Matching from "./pages/Matching";
 import Assistant from "./pages/Assistant";
 import Approvals from "./pages/Approvals";
 import Activity from "./pages/Activity";
-import DesignEval from "./pages/DesignEval";
 import Login from "./pages/Login";
 import Users from "./pages/Users";
 import { canOpen, useAuth } from "./lib/role";
@@ -46,7 +45,6 @@ export default function App() {
         <Route path="/approvals" element={<Guard path="/approvals"><Approvals /></Guard>} />
         <Route path="/users" element={<Guard path="/users"><Users /></Guard>} />
         <Route path="/activity" element={<Activity />} />
-        <Route path="/design-eval" element={<DesignEval />} />
         <Route path="*" element={<Dashboard />} />
       </Routes>
     </Layout>

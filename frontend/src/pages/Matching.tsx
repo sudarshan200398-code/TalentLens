@@ -230,7 +230,7 @@ export default function Matching() {
               {[3, 5, 10, 20].map((n) => <option key={n} value={n}>Top {n}</option>)}
             </select>
           </div>
-          {busy ? <div className="card"><Spinner label="Scoring candidates" /></div> : res?.error ? <ErrorNote message={res.error} /> : !res ? <div className="card"><Empty icon={<Briefcase className="h-6 w-6" />} title="Pick a role" text="Choose an open role or paste a job description." /></div> : res.results.length === 0 ? <div className="card"><Empty icon={<Briefcase className="h-6 w-6" />} title="No matches" /></div> : (
+          {busy ? <div className="card"><Spinner label="Scoring candidates" /></div> : res?.error ? <ErrorNote message={res.error} /> : !res ? <div className="card"><Empty icon={<Briefcase className="h-6 w-6" />} title="Pick a role" text="Choose an open role or paste a job description." /></div> : res.results.length === 0 ? <div className="card"><Empty icon={<Briefcase className="h-6 w-6" />} title="No matches yet" text="Upload resumes to rank candidates for this role." /></div> : (
             <div className="space-y-3">
               {res.results.map((m, i) => (
                 <article key={m.candidate_id} className="card p-5">

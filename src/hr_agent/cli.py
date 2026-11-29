@@ -9,6 +9,7 @@ Examples::
     hr-agent chat --role hiring_manager          # conversational assistant (MCP tools)
     hr-agent approvals list | approve APR-XXXX --as admin01
     hr-agent audit verify
+    hr-agent reset --yes                         # empty the tracker for a fresh demo
     hr-agent serve                               # FastAPI uploader + chat API
 """
 
@@ -117,6 +118,40 @@ def cmd_audit(args: argparse.Namespace) -> int:
     return 0
 
 
+def reset_demo_data(settings, include_audit: bool = False) -> list[str]:
+    """Remove candidate data so the app starts empty. Keeps job descriptions, the employee
+    directory, the session secret and the sample resume files."""
+    import shutil
+
+    targets = [settings.excel_path, settings.excel_path.with_suffix(".lock"), settings.resume_store_dir,
+               settings.approvals_path, settings.outbox_path,
+               settings.metrics_path, settings.feedback_path, settings.runtime_dir / "sync_state.json"]
+    if include_audit:
+        targets.append(settings.audit_log_path)
+    removed = []
+    for t in targets:
+        t = Path(t)
+        if t.is_dir():
+            shutil.rmtree(t)
+            removed.append(str(t))
+        elif t.exists():
+            t.unlink()
+            removed.append(str(t))
+    return removed
+
+
+def cmd_reset(args: argparse.Namespace) -> int:
+    settings = get_settings()
+    if not args.yes:
+        print("This deletes every candidate in the tracker, stored resumes, pending approvals and Teams outbox"
+              + (" and the audit log" if args.audit else "") + ".\nRun again with --yes to confirm.")
+        return 1
+    removed = reset_demo_data(settings, include_audit=args.audit)
+    print("Removed:\n  " + "\n  ".join(removed) if removed else "Nothing to remove: the tracker is already empty.")
+    print("Restart `hr-agent serve` and upload resumes from data/resumes to start a fresh demo.")
+    return 0
+
+
 def cmd_serve(args: argparse.Namespace) -> int:
     import uvicorn
 
@@ -170,6 +205,11 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("action", choices=["show", "verify"])
     p.add_argument("--limit", type=int, default=30)
     p.set_defaults(func=cmd_audit)
+
+    p = sub.add_parser("reset", help="clear all candidate data for a fresh demo (keeps JDs, users, sample files)")
+    p.add_argument("--yes", action="store_true", help="confirm the deletion")
+    p.add_argument("--audit", action="store_true", help="also clear the audit log")
+    p.set_defaults(func=cmd_reset)
 
     p = sub.add_parser("serve", help="run the web API")
     p.add_argument("--host", default="127.0.0.1")

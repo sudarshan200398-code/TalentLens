@@ -10,7 +10,7 @@ application layers.
 * **Microsoft 365:** Excel workbook tables, SharePoint / OneDrive resume library, Teams (Graph / Workflows webhook)
 * **Runs offline by default:** local `.xlsx`, Teams outbox, and a deterministic local planner in place of the LLM. Switch to Azure OpenAI / Graph through `.env`
 
-**Design guide:** open [docs/TalentLens-Design-Guide.html](docs/TalentLens-Design-Guide.html) in a browser (or the [PDF](docs/TalentLens-Design-Guide.pdf)). It covers architecture, Employee ID sign-in and role access, a tour of the screens, the upload and chat flows, MCP tools, matching (weights, comparison, job descriptions), search, duplicates, day-to-day recruiter work (bulk changes, review & resolve, history), the Excel tracker, safety and RAI, approvals, Microsoft 365 connections, testing, evaluation and feedback, all with diagrams. The app also serves it at `/docs-guide`.
+**Design guide:** open [docs/TalentLens-Design-Guide.html](docs/TalentLens-Design-Guide.html) in a browser (or the [PDF](docs/TalentLens-Design-Guide.pdf)). It covers architecture, Employee ID sign-in and role access, a tour of the screens, the upload and chat flows, MCP tools, matching (weights, comparison, job descriptions), search, duplicates, day-to-day recruiter work (bulk changes, review & resolve, history), the Excel tracker, safety and RAI, approvals, Microsoft 365 connections, testing, evaluation and feedback, all with diagrams.
 
 | Doc | Contents |
 |---|---|
@@ -22,8 +22,24 @@ application layers.
 python3 -m venv .venv && source .venv/bin/activate
 pip install -e ".[llm,graph,api,dev]"
 
-python scripts/generate_sample_data.py      # 30 resumes, 7 JDs, edge cases, golden sets (already committed)
-hr-agent ingest data/resumes                # build data/tracker/candidates.xlsx
+hr-agent serve --host 0.0.0.0 --port 8000  # http://127.0.0.1:8000, sign in as 2001002 / 123456
+```
+
+The app starts with an **empty candidate tracker**, so you can demo by uploading resumes live on the Upload page. Sample files to upload are in the repo:
+
+| Folder | What's in it |
+|---|---|
+| `data/resumes/` | 30 fictional resumes (PDF and DOCX) for the 7 sample roles |
+| `data/edge_cases/` | tricky files: duplicates by email and by phone, a possible duplicate, hidden and visible prompt injection, a scanned PDF with no text, empty, corrupt and disguised files, an unsupported .txt, and an accented name |
+| `data/jds/` | the 7 open job descriptions (loaded automatically) |
+
+To start a demo again from scratch, stop the server and run `hr-agent reset --yes` (clears candidates, stored resumes, approvals and the Teams outbox; keeps job descriptions, users and the sample files; add `--audit` to clear the audit log too).
+
+Command-line extras (load the samples in bulk instead of uploading, search, match, chat):
+
+```bash
+python scripts/generate_sample_data.py      # regenerate the sample files (already committed)
+hr-agent ingest data/resumes                # bulk-load the 30 sample resumes
 hr-agent ingest data/edge_cases             # duplicates, injection, corrupt files…
 
 hr-agent search "python developers in Bangalore with 5+ years"
@@ -35,8 +51,7 @@ hr-agent approvals approve APR-XXXXXXXX --as hr-admin-01
 hr-agent chat --role recruiter               # interactive; tools run as MCP servers
 hr-agent audit verify
 
-hr-agent serve                               # http://127.0.0.1:8000 : web app (add --host 0.0.0.0 on a server)
-pytest                                       # 294 tests
+pytest                                       # 295 tests
 python eval/run_eval.py                      # metrics + quality gates
 ```
 
@@ -97,7 +112,6 @@ Sign-in returns a signed JWT (HS256) with `sub` (Employee ID), `name`, `email`, 
 * **Compare candidates:** tick 2 or 3 ranked candidates and compare scores, each score part, skills, experience and flags side by side.
 * **Scoring weights:** on Job matching, "Adjust scoring weights" has sliders that always add up to 100%, a remote-role preset (location 0%, skills +10%) and Reset defaults.
 * **Assistant feedback:** thumbs up or down under each assistant reply, with an optional comment on thumbs down. Ratings are summarised in the evaluation report's human-evaluation section.
-* **Design & Eval:** a page (and top-bar link) with the latest evaluation scorecard and a link to the design guide.
 * **Manual profiles:** when a resume can't be read (for example a scanned image), "Create profile manually" opens a form; duplicate checks still run.
 * **Sync from SharePoint / OneDrive:** on the Upload page. With `HR_REPOSITORY=graph` it pulls new PDF and DOCX files from `GRAPH_RESUME_FOLDER`; offline it reads `data/sharepoint_inbox/` (created on first use). Already-synced files are skipped.
 
@@ -117,7 +131,6 @@ Sign-in returns a signed JWT (HS256) with `sub` (Employee ID), `name`, `email`, 
 | `GET /api/candidates/{id}/resume` | recruiter, HR admin | Original PDF (inline) or DOCX (download) |
 | `POST /api/match` | recruiter, hiring manager, HR admin | Rank for `jd_id` or `jd_text`, optional `weights` (percent, sum 100; default 45/20/10/10/10/5) |
 | `POST /api/chat/feedback` | all roles | Thumbs up/down on an assistant reply, saved to `data/runtime/human_feedback.jsonl` |
-| `GET /api/eval/report`, `GET /docs-guide` | all roles (signed in) | Evaluation scorecard and the design guide |
 | `GET/POST /api/jds`, `PATCH /api/jds/{id}`, `DELETE /api/jds/{id}`, `POST /api/jds/{id}/restore` | manage: recruiter, HR admin | Create, edit, archive and restore job descriptions |
 
 Light and dark themes and mobile layouts are supported.

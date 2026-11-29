@@ -170,7 +170,6 @@ export default function Login() {
                   );
                 })}
               </div>
-              <p className="mt-3 text-center text-xs text-slate-400">Demo sign-in is for testing. Turn it off with HR_DEMO_ACCOUNTS=false.</p>
             </div>
           )}
         </div>

@@ -28,7 +28,7 @@ function AddUser({ onClose, onAdded }: { onClose: () => void; onAdded: (e: Emplo
     <label className="block"><span className="label">{label}</span><input className="input mt-1" value={f[k]} onChange={set(k)} {...props} /></label>
   );
   return (
-    <Modal title="Add authorised employee" subtitle="They can sign in with their Employee ID. The demo auth code for new people is 123456."
+    <Modal title="Add authorised employee" subtitle="They sign in with their Employee ID. Every change is recorded in the audit log."
       onClose={onClose}
       footer={<><button className="btn-outline" onClick={onClose} disabled={busy}>Cancel</button>
         <button className="btn-primary" onClick={() => save()} disabled={busy}>{busy ? <Loader2 className="h-4 w-4 animate-spin" /> : <UserPlus className="h-4 w-4" />}Add employee</button></>}>
