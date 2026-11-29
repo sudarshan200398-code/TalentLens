@@ -35,6 +35,16 @@ The app starts with an **empty candidate tracker**, so you can demo by uploading
 
 To start a demo again from scratch, stop the server and run `hr-agent reset --yes` (clears candidates, stored resumes, approvals and the Teams outbox; keeps job descriptions, users and the sample files; add `--audit` to clear the audit log too).
 
+### Deploying on Render
+
+`render.yaml` holds the settings. If you set the service up by hand, use exactly:
+
+* **Build command:** `pip install -e ".[llm,api]"`
+* **Start command:** `hr-agent serve --host 0.0.0.0 --port $PORT`
+* **Environment:** `HR_JWT_SECRET` (any long random value), `HR_DEV_AUTH=false`, and optionally `HR_LLM_PROVIDER=groq` with `GROQ_API_KEY`
+
+Don't add `hr-agent ingest …` to either command, or every deploy starts with the 35 sample candidates already loaded. On the free plan the disk resets on each deploy, so uploaded candidates last until the next deploy or restart.
+
 Command-line extras (load the samples in bulk instead of uploading, search, match, chat):
 
 ```bash

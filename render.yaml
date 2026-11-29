@@ -1,0 +1,22 @@
+# Render Blueprint for TalentLens. The candidate tracker starts EMPTY: the build installs the app
+# only and never runs `hr-agent ingest`, so every deploy opens with 0 candidates for a live demo.
+# Upload resumes from data/resumes in the app to fill it.
+services:
+  - type: web
+    name: talentlens
+    runtime: python
+    plan: free
+    buildCommand: pip install -e ".[llm,api]"
+    startCommand: hr-agent serve --host 0.0.0.0 --port $PORT
+    healthCheckPath: /healthz
+    envVars:
+      - key: PYTHON_VERSION
+        value: "3.12.7"
+      - key: HR_JWT_SECRET
+        generateValue: true
+      - key: HR_DEV_AUTH
+        value: "false"
+      - key: HR_LLM_PROVIDER
+        value: local          # set to groq and add GROQ_API_KEY in the dashboard to use Groq
+      - key: GROQ_API_KEY
+        sync: false           # entered in the Render dashboard, never committed
