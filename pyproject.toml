@@ -23,7 +23,7 @@ dependencies = [
 ]
 
 [project.optional-dependencies]
-llm = ["agent-framework-openai>=1.26"]
+llm = ["agent-framework-openai>=1.18,<2"]
 graph = ["msal>=1.28"]
 api = ["fastapi>=0.110", "uvicorn>=0.29", "python-multipart>=0.0.9"]
 dev = ["pytest>=8", "pytest-asyncio>=0.23", "reportlab>=4"]
