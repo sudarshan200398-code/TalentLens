@@ -10,7 +10,7 @@ application layers.
 * **Microsoft 365:** Excel workbook tables, SharePoint / OneDrive resume library, Teams (Graph / Workflows webhook)
 * **Runs offline by default:** local `.xlsx`, Teams outbox, and a deterministic local planner in place of the LLM. Switch to Azure OpenAI / Graph through `.env`
 
-**Design guide:** open [docs/TalentLens-Design-Guide.html](docs/TalentLens-Design-Guide.html) in a browser (or the [PDF](docs/TalentLens-Design-Guide.pdf)). It covers architecture, the upload and chat flows, MCP tools, matching, search, duplicates, the Excel tracker, safety and RAI, approvals, Microsoft 365 connections, testing and evaluation, all with diagrams.
+**Design guide:** open [docs/TalentLens-Design-Guide.html](docs/TalentLens-Design-Guide.html) in a browser (or the [PDF](docs/TalentLens-Design-Guide.pdf)). It covers architecture, Employee ID sign-in and role access, a tour of the screens, the upload and chat flows, MCP tools, matching (weights, comparison, job descriptions), search, duplicates, day-to-day recruiter work (bulk changes, review & resolve, history), the Excel tracker, safety and RAI, approvals, Microsoft 365 connections, testing, evaluation and feedback, all with diagrams. The app also serves it at `/docs-guide`.
 
 | Doc | Contents |
 |---|---|
@@ -128,10 +128,15 @@ cd frontend && npm install && npm run dev   # hot-reload UI on :5173, proxies /a
 npm run build                     # rebuild frontend/dist after UI changes
 ```
 
-![Sign in](docs/screenshots/login.png)
+![Easy Auth sign-in](docs/screenshots/login-easy-auth.png)
 ![Dashboard](docs/screenshots/dashboard.png)
-![Name autocomplete](docs/screenshots/autocomplete.png)
-![Job matching](docs/screenshots/matching.png)
+![Candidates and bulk stage change](docs/screenshots/candidates.png)
+![Compare possible duplicates](docs/screenshots/duplicate-review.png)
+![Job matching with scoring weights](docs/screenshots/weights.png)
+![Compare candidates](docs/screenshots/compare.png)
+![Users](docs/screenshots/users.png)
+
+More screens are in `docs/screenshots/`.
 
 ## Using Groq for demos and testing
 
